@@ -1,0 +1,84 @@
+# Performance: harness, known gaps, research
+
+Living document. The rules for performance work are in `CLAUDE.md`; this file holds the parts that change: what the benchmark harness should cover, where the code and the harness fall short today, and the open research questions.
+
+## Target benchmark harness
+
+- **Direct-call baseline**: the handler invoked with no mediator at all.
+- **Competitors**: MediatR, martinothamar/Mediator, Foundatio.Mediator, Blazing.Mediator. Versions are pinned and named next to every published number. Each time the comparison is rerun, check for newer releases and for new contenders. Licensing constraints for MediatR are in `CLAUDE.md`.
+- **Two configurations per competitor**: the one its own documentation recommends for best performance, and one matched to ours (same registration mode, handler lifetime and publish strategy).
+- **Scenarios**:
+  - Send with 0, 1 and N pipeline behaviors
+  - Publish with 1 and N handlers
+  - Cold start: resolve the mediator and send once
+  - Per-scope cost: new DI scope plus first Send (the shape of a web request)
+  - Native AOT
+- **Runtimes and hardware**: every supported modern TFM, on x64 and arm64.
+
+## Known gaps
+
+Reported by a repository review on 2026-12-14. Remove an item when the fixing PR merges.
+
+Harness:
+
+- The only competitor is MediatR 12.5.0.
+- Jobs run on net6.0 and net8.0. net6.0 is out of support and produces the two NETSDK1138 build warnings.
+- No direct-call baseline.
+- No cold-start, per-scope or Native AOT scenarios.
+- The README `Publish_MultiHandler` rows compare builder-mode Liaison with DI-mode MediatR, which breaks the like-with-like rule.
+
+Hot path:
+
+- Both `Send` implementations are `async`.
+- Request wrappers return `Task<object?>`, which boxes value-type responses and allocates.
+- Builder mode with behaviors allocates closures on every call.
+
+Build and tests:
+
+- Warnings-as-errors is enabled only in `AotSmokeTest`, so the zero-warning rule is not enforced by CI.
+- Tests run on net10.0 only; the netstandard2.0, net8.0 and net9.0 assets are not exercised.
+- No test asserts that the caller's cancellation token reaches behaviors and handlers.
+- No test asserts handler instance identity per lifetime (the no-caching rule).
+- No test asserts exact runtime-type dispatch (no base-type or interface match).
+
+## Research backlog
+
+Ordered by expected payoff. Each question is closed by an experiment and an ADR, whether the result is positive or negative.
+
+### R1. Statically typed dispatch, and the shape of the source generator
+
+A generated mediator with one `Send` overload per request type removes the type lookup and an interface dispatch. This question and the AOT generator promised by ADR-001 are the same decision, because the project should ship one generator, not two.
+
+Two candidate shapes:
+
+- **Dispatch table.** The generator emits a table of closed-generic entries; the library's DI mediator looks messages up in it. AOT-clean, small generator, but it keeps the runtime-type lookup and the wrapper indirection, and it needs public table types in the library.
+- **Generated mediator.** The generator emits an `IMediator` implementation in the consumer's assembly, with typed overloads plus a runtime-type switch behind the generic entry points. AOT-clean by construction and needs no new public types in the library, but the generator is larger and the pipeline and publisher logic must be reachable from generated code.
+
+Constraints either shape must meet: handlers stay explicitly registered by the user; dispatch stays keyed by the runtime type (a typed overload must confirm `typeof(T) == message.GetType()` or fall back); no silent reflection fallback.
+
+Experiment: prototype both under `benchmarks/`, measure Send, Publish and per-scope cost against the current DI path and against the leading source-generated competitor, on JIT and Native AOT. Outcome: ADR-002.
+
+### R2. Lookup cost on the generic entry points
+
+Static generic caches (`Cache<T>.Value`) versus `Dictionary<Type, …>` versus `FrozenDictionary`. A static generic cache is keyed by the static type, so it is valid only together with the runtime-type check required by the dispatch-key invariant.
+
+### R3. `ValueTask` surface
+
+The roadmap fixes the public surface on `Task` through 1.x. Quantify what that costs against the leaders before deciding anything for 2.0.
+
+### R4. Pipeline composition
+
+Compose behaviors without per-call delegate or closure allocation, for any number of behaviors, without one hand-written class per behavior count.
+
+### R5. Lifetime fast paths
+
+Resolve singleton handlers once, without violating the no-caching rule for scoped and transient handlers. Includes the per-scope cost of rebuilding wrapper caches in the scoped DI mediator.
+
+### R6. Low-level techniques
+
+Two separate questions.
+
+- **Unsafe managed code** (function pointers, `Unsafe.As`, skipping casts and bounds checks). Plausible small wins. Measure each one in isolation.
+- **Native code** (C++ or assembly through P/Invoke). Working assumption: it loses. Handlers are managed code, so native code could only take over the lookup. The managed-to-native transition cannot be inlined, costs about as much as the whole dispatch it would replace, and brings per-RID native assets that complicate `netstandard2.0`, trimming, Native AOT and arm64. The experiment must show a win over the best pure-managed variant on end-to-end Send, on x64 and arm64, under JIT and under Native AOT. If it does not, record the negative result and close the question.
+
+Until the R6 ADR is accepted, shipping code contains no `AllowUnsafeBlocks`, native assets or P/Invoke.
