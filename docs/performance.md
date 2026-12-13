@@ -21,11 +21,12 @@ Reported by a repository review on 2026-12-14. Remove an item when the fixing PR
 
 Harness:
 
-- The only competitor is MediatR 12.5.0.
-- Jobs run on net6.0 and net8.0. net6.0 is out of support and produces the two NETSDK1138 build warnings.
-- No direct-call baseline.
-- No cold-start, per-scope or Native AOT scenarios.
-- The README `Publish_MultiHandler` rows compare builder-mode Liaison with DI-mode MediatR, which breaks the like-with-like rule.
+- Competitors are MediatR 12.5.0 and martinothamar/Mediator 3.0.2. Foundatio.Mediator and Blazing.Mediator are missing.
+- Each competitor runs in the configuration matched to ours only. The configuration its own documentation recommends is not measured (for martinothamar/Mediator: Singleton lifetime, which needs a second benchmark assembly).
+- No cold-start or Native AOT scenarios.
+- Published numbers (README, `benchmarks/results/`) predate the current harness: net8.0, MediatR only, no direct-call baseline, no per-scope scenario. They need a rerun on the reference machines.
+- The README tables show Liaison against MediatR only; the direct-call baseline and the source-generated competitor are recorded in the result summaries but not rendered.
+- The benchmark project depends on a BenchmarkDotNet preview (0.16.0-preview.2), the first version that can target .NET 11.
 
 Hot path:
 

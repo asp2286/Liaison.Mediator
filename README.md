@@ -133,16 +133,14 @@ Each sample writes its output to the console so you can verify handler execution
 
 Primary baseline: Windows 11 Pro / Ryzen 9 7940HS.
 
+Both mediators are resolved from a DI scope, with the same handler lifetime and a sequential publisher.
+
 | Scenario | Runtime | MediatR Mean | Liaison Mean | Speedup | MediatR Alloc (B/op) | Liaison Alloc (B/op) | Alloc Reduction |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Send_DI/Send | net8.0 | 94.03 ns | 75.94 ns | x1.24 | 312 | 240 | 23% |
 | Send_DI_Pipeline/Send (BehaviorCount=2) | net8.0 | 155.6 ns | 133.1 ns | x1.17 | 560 | 368 | 34% |
 | Send_DI_Pipeline/Send (BehaviorCount=5) | net8.0 | 194.3 ns | 128.5 ns | x1.51 | 896 | 368 | 59% |
 | Send_DI_Pipeline/Send (BehaviorCount=10) | net8.0 | 330.2 ns | 146.1 ns | x2.26 | 1456 | 368 | 75% |
-| Send_SingleHandler/Send | net8.0 | 86.16 ns | 67.52 ns | x1.28 | 312 | 272 | 13% |
-| Publish_MultiHandler/Publish (HandlerCount=2) | net8.0 | 93.98 ns | 34.08 ns | x2.76 | 392 | 32 | 92% |
-| Publish_MultiHandler/Publish (HandlerCount=5) | net8.0 | 152.5 ns | 42.36 ns | x3.60 | 776 | 32 | 96% |
-| Publish_MultiHandler/Publish (HandlerCount=10) | net8.0 | 230.63 ns | 61.34 ns | x3.76 | 1416 | 32 | 98% |
 
 ## Cross-platform sanity check
 
@@ -152,6 +150,20 @@ Primary baseline: Windows 11 Pro / Ryzen 9 7940HS.
 | Send_DI_Pipeline/Send (BehaviorCount=2) | x1.17 | 34% | x1.29 | 34% | x1.31 | 34% |
 | Send_DI_Pipeline/Send (BehaviorCount=5) | x1.51 | 59% | x1.77 | 59% | x1.57 | 59% |
 | Send_DI_Pipeline/Send (BehaviorCount=10) | x2.26 | 75% | x2.22 | 75% | x1.95 | 75% |
+
+## Builder mode
+
+Not a like-for-like comparison. Liaison runs in builder mode, without a DI container. MediatR has no such mode, so it runs in its closest equivalent: the mediator and its handlers held as singletons in a container. Do not read these rows next to the DI rows above.
+
+| Scenario | Runtime | MediatR Mean | Liaison Mean | Speedup | MediatR Alloc (B/op) | Liaison Alloc (B/op) | Alloc Reduction |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Send_SingleHandler/Send | net8.0 | 86.16 ns | 67.52 ns | x1.28 | 312 | 272 | 13% |
+| Publish_MultiHandler/Publish (HandlerCount=2) | net8.0 | 93.98 ns | 34.08 ns | x2.76 | 392 | 32 | 92% |
+| Publish_MultiHandler/Publish (HandlerCount=5) | net8.0 | 152.5 ns | 42.36 ns | x3.60 | 776 | 32 | 96% |
+| Publish_MultiHandler/Publish (HandlerCount=10) | net8.0 | 230.63 ns | 61.34 ns | x3.76 | 1416 | 32 | 98% |
+
+| Scenario | Ryzen speedup | Ryzen alloc reduction | Apple M3 speedup | Apple M3 alloc reduction | RPi5 speedup | RPi5 alloc reduction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Send_SingleHandler/Send | x1.28 | 13% | x1.35 | 13% | x1.41 | 13% |
 | Publish_MultiHandler/Publish (HandlerCount=2) | x2.76 | 92% | x3.29 | 92% | x3.79 | 92% |
 | Publish_MultiHandler/Publish (HandlerCount=5) | x3.60 | 96% | x4.39 | 96% | x5.17 | 96% |

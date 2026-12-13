@@ -5,8 +5,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Liaison.Mediator.Benchmarks.Benchmarks;
 
-public class Send_SingleHandler : BenchmarkBase
+/// <summary>
+/// Builder mode (no DI) against the closest equivalent MediatR has: a mediator and a handler
+/// held as singletons in a container. Not like for like; never report it next to the DI scenarios.
+/// </summary>
+public class Send_Builder : BenchmarkBase
 {
+    private readonly PingHandler _handler = new();
     private Liaison.Mediator.IMediator? _liaisonMediator;
     private MediatR.IMediator? _mediatRMediator;
     private ServiceProvider? _mediatRProvider;
@@ -16,11 +21,11 @@ public class Send_SingleHandler : BenchmarkBase
     public void Setup()
     {
         var liaisonBuilder = new Liaison.Mediator.MediatorBuilder()
-            .RegisterRequestHandler<Ping, Pong>(new PingHandler());
+            .RegisterRequestHandler<Ping, Pong>(_handler);
         _liaisonMediator = liaisonBuilder.Build();
 
         var services = new ServiceCollection();
-        services.AddSingleton<MediatR.IRequestHandler<Ping, Pong>, PingHandler>();
+        services.AddSingleton<MediatR.IRequestHandler<Ping, Pong>>(_handler);
         services.AddSingleton<MediatR.INotificationPublisher, MediatR.NotificationPublishers.ForeachAwaitPublisher>();
         services.AddSingleton<MediatR.IMediator>(static provider =>
             new MediatR.Mediator(provider, provider.GetRequiredService<MediatR.INotificationPublisher>()));
@@ -33,6 +38,13 @@ public class Send_SingleHandler : BenchmarkBase
     public void Cleanup()
     {
         _mediatRProvider?.Dispose();
+    }
+
+    [Benchmark(Baseline = true)]
+    public async Task Direct_Send()
+    {
+        var response = await _handler.Handle(_request, CancellationToken).ConfigureAwait(false);
+        Consumer.Consume(response);
     }
 
     [Benchmark]

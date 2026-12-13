@@ -207,6 +207,8 @@ static class BenchmarksMarkdown
         var rpiByLabel = rpi?.Scenarios.ToDictionary(s => s.Label, StringComparer.Ordinal);
 
         var orderedLabels = ScenarioOrdering.Order(ryzen.Scenarios.Select(s => s.Label));
+        var diLabels = orderedLabels.Where(label => !IsBuilderMode(label)).ToList();
+        var builderLabels = orderedLabels.Where(IsBuilderMode).ToList();
 
         var sb = new StringBuilder();
 
@@ -214,13 +216,52 @@ static class BenchmarksMarkdown
         sb.AppendLine();
         sb.AppendLine($"Primary baseline: {ryzen.Machine.Os} / {ryzen.Machine.Name}.");
         sb.AppendLine();
+        sb.AppendLine("Both mediators are resolved from a DI scope, with the same handler lifetime and a sequential publisher.");
+        sb.AppendLine();
+        AppendPrimaryTable(sb, diLabels, ryzenByLabel, ryzen.Machine.Runtime);
+
+        sb.AppendLine();
+        sb.AppendLine("## Cross-platform sanity check");
+        sb.AppendLine();
+        AppendCrossPlatformTable(sb, diLabels, ryzenByLabel, appleByLabel, rpiByLabel);
+
+        if (builderLabels.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("## Builder mode");
+            sb.AppendLine();
+            sb.AppendLine("Not a like-for-like comparison. Liaison runs in builder mode, without a DI container. MediatR has no such mode, so it runs in its closest equivalent: the mediator and its handlers held as singletons in a container. Do not read these rows next to the DI rows above.");
+            sb.AppendLine();
+            AppendPrimaryTable(sb, builderLabels, ryzenByLabel, ryzen.Machine.Runtime);
+            sb.AppendLine();
+            AppendCrossPlatformTable(sb, builderLabels, ryzenByLabel, appleByLabel, rpiByLabel);
+        }
+
+        return sb.ToString().ReplaceLineEndings(newline);
+    }
+
+    // Builder-mode benchmark classes. Send_SingleHandler and Publish_MultiHandler are the names
+    // these classes had in result files produced before they were renamed.
+    private static bool IsBuilderMode(string label)
+    {
+        var separator = label.IndexOf('/');
+        var benchmarkType = separator < 0 ? label : label[..separator];
+        return benchmarkType.EndsWith("_Builder", StringComparison.Ordinal)
+            || benchmarkType is "Send_SingleHandler" or "Publish_MultiHandler";
+    }
+
+    private static void AppendPrimaryTable(
+        StringBuilder sb,
+        IReadOnlyList<string> labels,
+        IReadOnlyDictionary<string, ScenarioSummary> ryzenByLabel,
+        string runtime)
+    {
         sb.AppendLine("| Scenario | Runtime | MediatR Mean | Liaison Mean | Speedup | MediatR Alloc (B/op) | Liaison Alloc (B/op) | Alloc Reduction |");
         sb.AppendLine("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |");
 
-        foreach (var label in orderedLabels)
+        foreach (var label in labels)
         {
             ryzenByLabel.TryGetValue(label, out var scenario);
-            var runtime = ryzen.Machine.Runtime;
 
             var mediatRMean = scenario?.MediatR is null ? "N/A" : Formatting.FormatTime(scenario.MediatR.MeanNs);
             var liaisonMean = scenario?.Liaison is null ? "N/A" : Formatting.FormatTime(scenario.Liaison.MeanNs);
@@ -232,14 +273,19 @@ static class BenchmarksMarkdown
 
             sb.AppendLine($"| {Formatting.EscapeTable(label)} | {runtime} | {mediatRMean} | {liaisonMean} | {speedup} | {mediatRAlloc} | {liaisonAlloc} | {allocReduction} |");
         }
+    }
 
-        sb.AppendLine();
-        sb.AppendLine("## Cross-platform sanity check");
-        sb.AppendLine();
+    private static void AppendCrossPlatformTable(
+        StringBuilder sb,
+        IReadOnlyList<string> labels,
+        IReadOnlyDictionary<string, ScenarioSummary> ryzenByLabel,
+        IReadOnlyDictionary<string, ScenarioSummary>? appleByLabel,
+        IReadOnlyDictionary<string, ScenarioSummary>? rpiByLabel)
+    {
         sb.AppendLine("| Scenario | Ryzen speedup | Ryzen alloc reduction | Apple M3 speedup | Apple M3 alloc reduction | RPi5 speedup | RPi5 alloc reduction |");
         sb.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
 
-        foreach (var label in orderedLabels)
+        foreach (var label in labels)
         {
             ryzenByLabel.TryGetValue(label, out var ryzenScenario);
             var ryzenSpeedup = ryzenScenario is null ? "N/A" : Formatting.FormatSpeedup(ryzenScenario.Speedup);
@@ -257,8 +303,6 @@ static class BenchmarksMarkdown
 
             sb.AppendLine($"| {Formatting.EscapeTable(label)} | {ryzenSpeedup} | {ryzenAlloc} | {appleSpeedup} | {appleAlloc} | {rpiSpeedup} | {rpiAlloc} |");
         }
-
-        return sb.ToString().ReplaceLineEndings(newline);
     }
 }
 

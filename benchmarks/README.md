@@ -7,10 +7,35 @@ The benchmark suite lives in `benchmarks/Liaison.Mediator.Benchmarks` and uses B
 From the repository root:
 
 ```bash
-dotnet run -c Release --project benchmarks/Liaison.Mediator.Benchmarks --framework net8.0
+dotnet run -c Release --project benchmarks/Liaison.Mediator.Benchmarks --framework net10.0 -- --filter "*"
 ```
 
-BenchmarkDotNet writes results to `BenchmarkDotNet.Artifacts/results` by default.
+One run measures both supported runtimes (`net10.0` and `net11.0`); the .NET 10 and .NET 11 SDKs/runtimes must be installed. BenchmarkDotNet writes results to `BenchmarkDotNet.Artifacts/results` by default.
+
+## What is measured
+
+Every benchmark class has a `Direct_*` baseline: the handler called with no mediator. The `Ratio` column is relative to it.
+
+| Method prefix | Subject | Version |
+| --- | --- | --- |
+| `Direct_` | Handler called directly | n/a |
+| `Liaison_` | Liaison.Mediator | project reference |
+| `MediatR_` | MediatR | 12.5.0 (Apache-2.0) |
+| `SourceGen_` | martinothamar/Mediator (source-generated) | 3.0.2 (MIT) |
+
+| Class | Scenario | Like for like |
+| --- | --- | --- |
+| `Send_DI` | Send, scoped handler, no behaviors | Yes: all mediators resolved from a DI scope |
+| `Send_DI_Pipeline` | Send with 1, 2, 5, 10 scoped behaviors | Yes |
+| `Publish_DI` | Publish to 1, 2, 5, 10 scoped handlers, sequential publisher | Yes |
+| `Scope_Send` | New DI scope, resolve the mediator, send once, dispose | Yes |
+| `Send_Builder`, `Publish_Builder` | Liaison builder mode (no DI) against MediatR with singletons in a container | No: closest equivalent only |
+
+The builder classes were named `Send_SingleHandler` and `Publish_MultiHandler` in result files produced before the rename. The README updater puts both names in a separate "Builder mode" section.
+
+The source-generated competitor runs with `ServiceLifetime.Scoped`, matched to the other DI benchmarks. Its recommended configuration (Singleton) is not measured yet.
+
+The benchmark project uses a BenchmarkDotNet preview (0.16.0-preview.2), the first version that can target .NET 11.
 
 ## Generate summaries
 
@@ -23,8 +48,10 @@ dotnet run --project benchmarks/tools/Benchmarks.SummaryGen -- \
   --machine "Ryzen 9 7940HS" \
   --os "Windows 11 Pro" \
   --arch "x64" \
-  --runtime "net8.0"
+  --runtime "net10.0"
 ```
+
+`--runtime` selects which runtime's rows go into the summary (`net10.0` or `net11.0`); a summary file holds one runtime. The summary records the direct-call baseline and the source-generated competitor next to Liaison and MediatR.
 
 This writes:
 
@@ -65,7 +92,7 @@ dotnet run --project benchmarks/tools/Benchmarks.SummaryGen -- \
   --machine "Ryzen 9 7940HS" \
   --os "Windows 11 Pro" \
   --arch "x64" \
-  --runtime "net8.0"
+  --runtime "net10.0"
 ```
 
 ### macOS / Apple M3
@@ -77,7 +104,7 @@ dotnet run --project benchmarks/tools/Benchmarks.SummaryGen -- \
   --machine "Apple M3" \
   --os "macOS" \
   --arch "arm64" \
-  --runtime "net8.0"
+  --runtime "net10.0"
 ```
 
 ### Linux / Raspberry Pi 5
@@ -89,7 +116,7 @@ dotnet run --project benchmarks/tools/Benchmarks.SummaryGen -- \
   --machine "Raspberry Pi 5" \
   --os "Linux" \
   --arch "arm64" \
-  --runtime "net8.0"
+  --runtime "net10.0"
 ```
 
 ## Suggested machine folders

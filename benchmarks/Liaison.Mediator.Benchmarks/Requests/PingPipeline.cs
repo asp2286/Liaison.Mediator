@@ -2,7 +2,8 @@ namespace Liaison.Mediator.Benchmarks.Requests;
 
 public sealed class PingPipeline
     : Liaison.Mediator.IPipelineBehavior<Ping, Pong>,
-      MediatR.IPipelineBehavior<Ping, Pong>
+      MediatR.IPipelineBehavior<Ping, Pong>,
+      global::Mediator.IPipelineBehavior<Ping, Pong>
 {
     Task<Pong> Liaison.Mediator.IPipelineBehavior<Ping, Pong>.Handle(
         Ping request,
@@ -18,5 +19,13 @@ public sealed class PingPipeline
         CancellationToken cancellationToken)
     {
         return next();
+    }
+
+    ValueTask<Pong> global::Mediator.IPipelineBehavior<Ping, Pong>.Handle(
+        Ping message,
+        global::Mediator.MessageHandlerDelegate<Ping, Pong> next,
+        CancellationToken cancellationToken)
+    {
+        return next(message, cancellationToken);
     }
 }
