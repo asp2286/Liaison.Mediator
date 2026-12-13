@@ -51,7 +51,7 @@ Future evolution and explicit non-goals are documented in the
 
 ## Compatibility
 
-- Target frameworks: `netstandard2.0`, `net8.0`, `net9.0`, `net10.0`.
+- Target frameworks: `netstandard2.0`, `net10.0`, `net11.0`. Projects on other frameworks — including `net8.0` and `net9.0`, which are out of support — resolve the `netstandard2.0` build. The trimming/AOT statements below apply to the `net10.0` and `net11.0` builds: both are analyzer-clean, and the Native AOT smoke test runs on `net10.0`.
 - Nullable reference types: enabled.
 - Trimming/AOT:
   - Builder mode (`MediatorBuilder`): fully annotated, trim/AOT-analyzer clean, and verified under Native AOT by a CI smoke test.
