@@ -178,6 +178,8 @@ enum Provider
 {
     Liaison,
     MediatR,
+    Direct,
+    SourceGen,
     Other,
 }
 
@@ -338,6 +340,16 @@ static class ProviderParser
         if (method.StartsWith("MediatR_", StringComparison.OrdinalIgnoreCase))
         {
             return (Provider.MediatR, method["MediatR_".Length..]);
+        }
+
+        if (method.StartsWith("Direct_", StringComparison.OrdinalIgnoreCase))
+        {
+            return (Provider.Direct, method["Direct_".Length..]);
+        }
+
+        if (method.StartsWith("SourceGen_", StringComparison.OrdinalIgnoreCase))
+        {
+            return (Provider.SourceGen, method["SourceGen_".Length..]);
         }
 
         return (Provider.Other, method);
@@ -1008,7 +1020,9 @@ sealed record ScenarioSummary(
     MeasurementSummary? Liaison,
     MeasurementSummary? MediatR,
     double? Speedup,
-    double? AllocReductionPct)
+    double? AllocReductionPct,
+    MeasurementSummary? Direct = null,
+    MeasurementSummary? SourceGen = null)
 {
     public static IReadOnlyList<ScenarioSummary> Build(IEnumerable<BenchmarkRow> rows)
     {
@@ -1054,7 +1068,27 @@ sealed record ScenarioSummary(
                 allocReductionPct = 100.0 * (1.0 - ((double)liaisonMeasurement.AllocatedBytes / mediatRMeasurement.AllocatedBytes));
             }
 
-            scenarios.Add(new ScenarioSummary(label, liaisonMeasurement, mediatRMeasurement, speedup, allocReductionPct));
+            // Speedup and AllocReductionPct stay Liaison against MediatR. The direct-call baseline and
+            // the source-generated competitor are recorded as raw measurements.
+            providers.TryGetValue(Provider.Direct, out var direct);
+            providers.TryGetValue(Provider.SourceGen, out var sourceGen);
+
+            MeasurementSummary? directMeasurement = direct is null
+                ? null
+                : new MeasurementSummary(direct.MeanNs, direct.AllocatedBytes);
+
+            MeasurementSummary? sourceGenMeasurement = sourceGen is null
+                ? null
+                : new MeasurementSummary(sourceGen.MeanNs, sourceGen.AllocatedBytes);
+
+            scenarios.Add(new ScenarioSummary(
+                label,
+                liaisonMeasurement,
+                mediatRMeasurement,
+                speedup,
+                allocReductionPct,
+                directMeasurement,
+                sourceGenMeasurement));
         }
 
         return scenarios;
@@ -1100,11 +1134,17 @@ static class SummaryWriter
         sb.AppendLine($"- Run timestamp (UTC): {summary.Source.RunTimestampUtc:O}");
         sb.AppendLine();
 
-        sb.AppendLine("| Scenario | Liaison (ns) | MediatR (ns) | Speedup | Liaison (B/op) | MediatR (B/op) | Alloc reduction |");
-        sb.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
+        sb.AppendLine("Speedup and alloc reduction compare Liaison with MediatR. Direct is the handler called with no mediator; SourceGen is martinothamar/Mediator.");
+        sb.AppendLine();
+        sb.AppendLine("| Scenario | Direct (ns) | Liaison (ns) | MediatR (ns) | SourceGen (ns) | Speedup | Direct (B/op) | Liaison (B/op) | MediatR (B/op) | SourceGen (B/op) | Alloc reduction |");
+        sb.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
 
         foreach (var scenario in summary.Scenarios)
         {
+            var directMean = scenario.Direct?.MeanNs.ToString("0.##", CultureInfo.InvariantCulture) ?? "N/A";
+            var sourceGenMean = scenario.SourceGen?.MeanNs.ToString("0.##", CultureInfo.InvariantCulture) ?? "N/A";
+            var directAlloc = scenario.Direct?.AllocatedBytes.ToString(CultureInfo.InvariantCulture) ?? "N/A";
+            var sourceGenAlloc = scenario.SourceGen?.AllocatedBytes.ToString(CultureInfo.InvariantCulture) ?? "N/A";
             var liaisonMean = scenario.Liaison?.MeanNs.ToString("0.##", CultureInfo.InvariantCulture) ?? "N/A";
             var mediatRMean = scenario.MediatR?.MeanNs.ToString("0.##", CultureInfo.InvariantCulture) ?? "N/A";
             var speedup = scenario.Speedup is null ? "N/A" : $"{scenario.Speedup.Value:0.##}x";
@@ -1112,7 +1152,7 @@ static class SummaryWriter
             var mediatRAlloc = scenario.MediatR?.AllocatedBytes.ToString(CultureInfo.InvariantCulture) ?? "N/A";
             var allocReduction = scenario.AllocReductionPct is null ? "N/A" : $"{scenario.AllocReductionPct.Value:0.#}%";
 
-            sb.AppendLine($"| {Escape(scenario.Label)} | {liaisonMean} | {mediatRMean} | {speedup} | {liaisonAlloc} | {mediatRAlloc} | {allocReduction} |");
+            sb.AppendLine($"| {Escape(scenario.Label)} | {directMean} | {liaisonMean} | {mediatRMean} | {sourceGenMean} | {speedup} | {directAlloc} | {liaisonAlloc} | {mediatRAlloc} | {sourceGenAlloc} | {allocReduction} |");
         }
 
         return sb.ToString();
