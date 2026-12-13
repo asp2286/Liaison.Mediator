@@ -16,7 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4       # tag-triggered runs check out the tagged commit
       - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: '10.0.x' }
+        with:
+          # 11.0 SDK builds the net11.0 target; 10.0 supplies the runtime the tests run on.
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Resolve version from tag
         shell: bash
