@@ -12,9 +12,9 @@ namespace Liaison.Mediator;
 internal sealed class ServiceProviderMediator : IMediator
 {
     internal const string RequiresDynamicCodeMessage =
-        "The mediator's dependency-injection dispatch builds closed generic wrapper types at runtime. " +
-        "Use MediatorBuilder for Native AOT scenarios, or wait for the source-generated registration " +
-        "planned for a future release.";
+        "Reflection-based dependency-injection dispatch builds closed generic wrapper types at runtime. " +
+        "For Native AOT, add the Liaison.Mediator.SourceGenerators package and call " +
+        "AddMediator(LiaisonMediatorDispatch.Table) instead, or use MediatorBuilder.";
 
     private readonly IServiceProvider _serviceProvider;
     private readonly INotificationPublisher _notificationPublisher;

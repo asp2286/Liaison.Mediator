@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <!-- Branding / ownership -->
+    <PackageId>Liaison.Mediator.SourceGenerators</PackageId>
+    <Authors>asp2286; INNOVATIVE INFLUENCE TECHNOLOGY, LLC</Authors>
+    <Company>INNOVATIVE INFLUENCE TECHNOLOGY, LLC</Company>
+    <Copyright>Copyright © INNOVATIVE INFLUENCE TECHNOLOGY, LLC</Copyright>
+    <!-- NuGet package metadata -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/asp2286/Liaison.Mediator</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/asp2286/Liaison.Mediator</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>Source generator for Liaison.Mediator: builds the dependency-injection dispatch table at compile time, so DI-mode Send/Publish works under Native AOT and trimming without runtime reflection.</Description>
+    <PackageTags>dotnet;csharp;mediator;cqrs;dependency-injection;source-generator;aot;trimming</PackageTags>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- The assembly ships as an analyzer, not as a library reference. -->
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <!-- There is no lib/ folder to match the dependency group against. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Makes the package depend on the Liaison.Mediator version it is packed with. NuGet only does that for a
+         real project reference, but generator code must never touch the runtime assembly (it is not loaded into
+         the compiler), so the reference hides behind an extern alias that no source file declares. -->
+    <ProjectReference Include="..\Liaison.Mediator\Liaison.Mediator.csproj" Private="false" Aliases="LiaisonMediatorRuntime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Liaison.Mediator.SourceGenerators.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <!-- With IncludeSymbols, pack moves every .pdb out of the package and into the .snupkg. -->
+    <None Include="$(OutputPath)$(AssemblyName).pdb" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
+</Project>
