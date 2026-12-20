@@ -37,10 +37,7 @@ Hot path:
 Build and tests:
 
 - Warnings-as-errors is enabled only in `AotSmokeTest`, so the zero-warning rule is not enforced by CI.
-- Tests run on net10.0 only; the netstandard2.0 and net11.0 assets are not exercised.
-- No test asserts that the caller's cancellation token reaches behaviors and handlers.
-- No test asserts handler instance identity per lifetime (the no-caching rule).
-- No test asserts exact runtime-type dispatch (no base-type or interface match).
+- The netstandard2.0 build is tested on the .NET 10 runtime only. It is not run on .NET Framework, nor on the older runtimes whose applications resolve it.
 
 ## Research backlog
 

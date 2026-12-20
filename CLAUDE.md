@@ -82,7 +82,8 @@ Verify against the tree before relying on this section, and update it when the s
 
 ```
 src/Liaison.Mediator/               core library
-tests/Liaison.Mediator.Tests/       unit tests
+tests/Liaison.Mediator.Tests/       unit tests; Invariants/ pins the semantics above, one class per invariant
+tests/Liaison.Mediator.Tests.NetStandard/   the same tests, run against the netstandard2.0 build
 tests/AotSmokeTest/                 Native AOT smoke consumer (builder mode)
 samples/                            ManualBuilderSample, DependencyInjectionSample
 benchmarks/                         BenchmarkDotNet project, README updater, results/
