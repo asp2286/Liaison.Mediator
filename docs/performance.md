@@ -25,6 +25,7 @@ Harness:
 - Each competitor runs in the configuration matched to ours only. The configuration its own documentation recommends is not measured (for martinothamar/Mediator: Singleton lifetime, which needs a second benchmark assembly).
 - No cold-start or Native AOT scenarios.
 - Published numbers (README, `benchmarks/results/`) predate the current harness: net8.0, MediatR only, no direct-call baseline, no per-scope scenario. They need a rerun on the reference machines.
+- The published `Send_DI_Pipeline` rows also predate the fix that binds a behavior's `next` to its position. They show the old runner, whose allocation did not grow with the number of behaviors.
 - The README tables show Liaison against MediatR only; the direct-call baseline and the source-generated competitor are recorded in the result summaries but not rendered.
 - The benchmark project depends on a BenchmarkDotNet preview (0.16.0-preview.2), the first version that can target .NET 11.
 
@@ -33,6 +34,7 @@ Hot path:
 - Both `Send` implementations are `async`.
 - Request wrappers return `Task<object?>`, which boxes value-type responses and allocates.
 - Builder mode with behaviors allocates closures on every call.
+- Container and table modes with behaviors allocate on every call: one state object, one delegate per behavior, and one position object per behavior beyond the fifth.
 
 Build and tests:
 
@@ -67,6 +69,8 @@ The roadmap fixes the public surface on `Task` through 1.x. Quantify what that c
 ### R4. Pipeline composition
 
 Compose behaviors without per-call delegate or closure allocation, for any number of behaviors, without one hand-written class per behavior count.
+
+Constraint: a behavior's `next` stays bound to that behavior's position, so calling it again re-runs the rest of the pipeline. `RequestHandlerDelegate<TResponse>` takes no arguments, so with that signature each position needs its own delegate instance on every call.
 
 ### R5. Lifetime fast paths
 
