@@ -259,24 +259,9 @@ internal sealed class ServiceProviderMediator : IMediator
                 return await pipelineTask.ConfigureAwait(false);
             }
 
-            if (behaviors.Length == 2)
-            {
-                // Fast path: avoid the general index-based runner for two-behavior pipelines.
-                // This saves one "Next" hop compared to the general runner.
-                var execution = new TwoBehaviorExecution(typedRequest, cancellationToken, handler, behaviors[1]);
-                var pipelineTask = behaviors[0].Handle(typedRequest, execution.Next, cancellationToken);
-                if (pipelineTask.Status == TaskStatus.RanToCompletion)
-                {
-                    return pipelineTask.Result;
-                }
-
-                return await pipelineTask.ConfigureAwait(false);
-            }
-
-            // General path: start execution at the second behavior. The first behavior is invoked directly to
-            // remove one "Next" hop while keeping behavior order identical.
-            var pipeline = new PipelineExecution(typedRequest, cancellationToken, handler, behaviors, startIndex: 1);
-            var task = behaviors[0].Handle(typedRequest, pipeline.Next, cancellationToken);
+            // Two or more behaviors. The first one is invoked directly, without a "next" hop of its own.
+            var pipeline = new PipelineExecution(typedRequest, cancellationToken, handler, behaviors);
+            var task = pipeline.InvokeBehavior(0);
             if (task.Status == TaskStatus.RanToCompletion)
             {
                 return task.Result;
@@ -327,39 +312,97 @@ internal sealed class ServiceProviderMediator : IMediator
             return enumerator.MoveNext();
         }
 
+        // Per-Send state of a pipeline with two or more behaviors.
+        //
+        // Invariant: the "next" a behavior receives is bound to that behavior's position. Every call
+        // runs the rest of the pipeline from there, so a behavior that calls it again (a retry) gets
+        // the inner behaviors again, as in builder mode. One cursor shared by all positions cannot
+        // give that: it only moves forward, so a second call skips whatever lies in between.
+        // Nothing here is mutable, which also keeps overlapping calls to "next" independent.
         private sealed class PipelineExecution
         {
             private readonly TRequest _request;
             private readonly CancellationToken _cancellationToken;
             private readonly IRequestHandler<TRequest, TResponse> _handler;
             private readonly IPipelineBehavior<TRequest, TResponse>[] _behaviors;
-            private int _nextIndex;
-            public RequestHandlerDelegate<TResponse> Next { get; }
 
             public PipelineExecution(
                 TRequest request,
                 CancellationToken cancellationToken,
                 IRequestHandler<TRequest, TResponse> handler,
-                IPipelineBehavior<TRequest, TResponse>[] behaviors,
-                int startIndex)
+                IPipelineBehavior<TRequest, TResponse>[] behaviors)
             {
                 _request = request;
                 _cancellationToken = cancellationToken;
                 _handler = handler;
                 _behaviors = behaviors;
-                _nextIndex = startIndex;
-                Next = InvokeNext;
             }
 
-            private Task<TResponse> InvokeNext()
+            public Task<TResponse> InvokeBehavior(int index)
             {
-                var index = _nextIndex++;
-                if (index < _behaviors.Length)
+                var following = index + 1;
+                RequestHandlerDelegate<TResponse> next;
+                if (following == _behaviors.Length)
                 {
-                    return _behaviors[index].Handle(_request, Next, _cancellationToken);
+                    next = InvokeHandler;
+                }
+                else
+                {
+                    switch (following)
+                    {
+                        case 1:
+                            next = InvokeSecondBehavior;
+                            break;
+                        case 2:
+                            next = InvokeThirdBehavior;
+                            break;
+                        case 3:
+                            next = InvokeFourthBehavior;
+                            break;
+                        case 4:
+                            next = InvokeFifthBehavior;
+                            break;
+                        default:
+                            next = new Position(this, following).Invoke;
+                            break;
+                    }
                 }
 
-                return _handler.Handle(_request, _cancellationToken);
+                return _behaviors[index].Handle(_request, next, _cancellationToken);
+            }
+
+            private Task<TResponse> InvokeHandler()
+                => _handler.Handle(_request, _cancellationToken);
+
+            // A delegate is a target and a method, so each position reached through this object needs
+            // a method of its own. These four keep pipelines of up to five behaviors free of Position
+            // objects: each removes one allocation per Send from every pipeline long enough to reach
+            // its behavior. Deeper positions get a Position.
+            private Task<TResponse> InvokeSecondBehavior()
+                => InvokeBehavior(1);
+
+            private Task<TResponse> InvokeThirdBehavior()
+                => InvokeBehavior(2);
+
+            private Task<TResponse> InvokeFourthBehavior()
+                => InvokeBehavior(3);
+
+            private Task<TResponse> InvokeFifthBehavior()
+                => InvokeBehavior(4);
+
+            private sealed class Position
+            {
+                private readonly PipelineExecution _execution;
+                private readonly int _index;
+
+                public Position(PipelineExecution execution, int index)
+                {
+                    _execution = execution;
+                    _index = index;
+                }
+
+                public Task<TResponse> Invoke()
+                    => _execution.InvokeBehavior(_index);
             }
         }
 
@@ -384,40 +427,6 @@ internal sealed class ServiceProviderMediator : IMediator
 
             private Task<TResponse> InvokeHandler()
                 => _handler.Handle(_request, _cancellationToken);
-        }
-
-        private sealed class TwoBehaviorExecution
-        {
-            private readonly TRequest _request;
-            private readonly CancellationToken _cancellationToken;
-            private readonly IRequestHandler<TRequest, TResponse> _handler;
-            private readonly IPipelineBehavior<TRequest, TResponse> _secondBehavior;
-            private int _nextIndex;
-            public RequestHandlerDelegate<TResponse> Next { get; }
-
-            public TwoBehaviorExecution(
-                TRequest request,
-                CancellationToken cancellationToken,
-                IRequestHandler<TRequest, TResponse> handler,
-                IPipelineBehavior<TRequest, TResponse> secondBehavior)
-            {
-                _request = request;
-                _cancellationToken = cancellationToken;
-                _handler = handler;
-                _secondBehavior = secondBehavior;
-                Next = InvokeNext;
-            }
-
-            private Task<TResponse> InvokeNext()
-            {
-                var index = _nextIndex++;
-                if (index == 0)
-                {
-                    return _secondBehavior.Handle(_request, Next, _cancellationToken);
-                }
-
-                return _handler.Handle(_request, _cancellationToken);
-            }
         }
     }
 
