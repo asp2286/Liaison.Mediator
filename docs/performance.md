@@ -58,6 +58,8 @@ Constraints either shape must meet: handlers stay explicitly registered by the u
 
 Experiment: prototype both under `benchmarks/`, measure Send, Publish and per-scope cost against the current DI path and against the leading source-generated competitor, on JIT and Native AOT. Outcome: ADR-002.
 
+Status: the experiment was run on 2026-12-21, on a shared cloud VM. The prototypes, their self-checks, the benchmark classes and the measurements are in `benchmarks/Liaison.Mediator.Benchmarks.R1`; start with its README. ADR-002 is not written yet.
+
 ### R2. Lookup cost on the generic entry points
 
 Static generic caches (`Cache<T>.Value`) versus `Dictionary<Type, …>` versus `FrozenDictionary`. A static generic cache is keyed by the static type, so it is valid only together with the runtime-type check required by the dispatch-key invariant.

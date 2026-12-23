@@ -14,6 +14,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Benchmarks", "Benchmarks", 
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Liaison.Mediator.Benchmarks", "benchmarks\\Liaison.Mediator.Benchmarks\\Liaison.Mediator.Benchmarks.csproj", "{CF533EC2-0F24-4696-A743-FFD0C499C54F}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Liaison.Mediator.Benchmarks.R1", "benchmarks\\Liaison.Mediator.Benchmarks.R1\\Liaison.Mediator.Benchmarks.R1.csproj", "{1411ECEC-752A-4FD9-B782-6D78931E15C7}"
+EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Benchmarks.SummaryGen", "benchmarks\\tools\\Benchmarks.SummaryGen\\Benchmarks.SummaryGen.csproj", "{FE5D8860-3A2D-4AAD-B37B-1EB97F555B96}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Benchmarks.ReadmeUpdater", "benchmarks\\tools\\Benchmarks.ReadmeUpdater\\Benchmarks.ReadmeUpdater.csproj", "{8DBD601D-BD0D-4ACC-8AA8-443098C209E6}"
@@ -50,6 +52,10 @@ Global
         {CF533EC2-0F24-4696-A743-FFD0C499C54F}.Debug|Any CPU.Build.0 = Debug|Any CPU
         {CF533EC2-0F24-4696-A743-FFD0C499C54F}.Release|Any CPU.ActiveCfg = Release|Any CPU
         {CF533EC2-0F24-4696-A743-FFD0C499C54F}.Release|Any CPU.Build.0 = Release|Any CPU
+        {1411ECEC-752A-4FD9-B782-6D78931E15C7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {1411ECEC-752A-4FD9-B782-6D78931E15C7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {1411ECEC-752A-4FD9-B782-6D78931E15C7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {1411ECEC-752A-4FD9-B782-6D78931E15C7}.Release|Any CPU.Build.0 = Release|Any CPU
         {FE5D8860-3A2D-4AAD-B37B-1EB97F555B96}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
         {FE5D8860-3A2D-4AAD-B37B-1EB97F555B96}.Debug|Any CPU.Build.0 = Debug|Any CPU
         {FE5D8860-3A2D-4AAD-B37B-1EB97F555B96}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -69,6 +75,7 @@ Global
     EndGlobalSection
     GlobalSection(NestedProjects) = preSolution
         {CF533EC2-0F24-4696-A743-FFD0C499C54F} = {BFACF98B-2049-4D54-A8BE-15CDB6C2090B}
+        {1411ECEC-752A-4FD9-B782-6D78931E15C7} = {BFACF98B-2049-4D54-A8BE-15CDB6C2090B}
         {FE5D8860-3A2D-4AAD-B37B-1EB97F555B96} = {BFACF98B-2049-4D54-A8BE-15CDB6C2090B}
         {8DBD601D-BD0D-4ACC-8AA8-443098C209E6} = {BFACF98B-2049-4D54-A8BE-15CDB6C2090B}
         {416706EE-C9BB-458D-8367-A208F9496360} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
