@@ -40,7 +40,6 @@ Build and tests:
 
 - Warnings-as-errors is enabled only in `AotSmokeTest`, so the zero-warning rule is not enforced by CI.
 - The netstandard2.0 build is tested on the .NET 10 runtime only. It is not run on .NET Framework, nor on the older runtimes whose applications resolve it.
-- No test pins where a failure of `Send` surfaces: today it always arrives through the returned task, never from the call. ADR-002 keeps that behavior on the generated path and asks for the test first.
 
 ## Research backlog
 
