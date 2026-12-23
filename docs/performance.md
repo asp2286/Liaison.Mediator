@@ -40,12 +40,13 @@ Build and tests:
 
 - Warnings-as-errors is enabled only in `AotSmokeTest`, so the zero-warning rule is not enforced by CI.
 - The netstandard2.0 build is tested on the .NET 10 runtime only. It is not run on .NET Framework, nor on the older runtimes whose applications resolve it.
+- No test pins where a failure of `Send` surfaces: today it always arrives through the returned task, never from the call. ADR-002 keeps that behavior on the generated path and asks for the test first.
 
 ## Research backlog
 
 Ordered by expected payoff. Each question is closed by an experiment and an ADR, whether the result is positive or negative.
 
-### R1. Statically typed dispatch, and the shape of the source generator
+### R1. Statically typed dispatch, and the shape of the source generator (closed)
 
 A generated mediator with one `Send` overload per request type removes the type lookup and an interface dispatch. This question and the AOT generator promised by ADR-001 are the same decision, because the project should ship one generator, not two.
 
@@ -58,11 +59,13 @@ Constraints either shape must meet: handlers stay explicitly registered by the u
 
 Experiment: prototype both under `benchmarks/`, measure Send, Publish and per-scope cost against the current DI path and against the leading source-generated competitor, on JIT and Native AOT. Outcome: ADR-002.
 
-Status: the experiment was run on 2026-12-21, on a shared cloud VM. The prototypes, their self-checks, the benchmark classes and the measurements are in `benchmarks/Liaison.Mediator.Benchmarks.R1`; start with its README. ADR-002 is not written yet.
+Closed by [ADR-002](adr/ADR-002-source-generator-shape.md): the generator emits a mediator with typed overloads, over a typed dispatch core that lives in the library. The experiment was run on 2026-12-21, on a shared cloud VM. The prototypes, their self-checks, the benchmark classes and the measurements are in `benchmarks/Liaison.Mediator.Benchmarks.R1`; start with its README. The project is removed together with the dispatch-table API, as the ADR's order of work says; commit `e01e5f3` keeps it.
 
 ### R2. Lookup cost on the generic entry points
 
 Static generic caches (`Cache<T>.Value`) versus `Dictionary<Type, …>` versus `FrozenDictionary`. A static generic cache is keyed by the static type, so it is valid only together with the runtime-type check required by the dispatch-key invariant.
+
+The runtime-type path of the generated mediator (ADR-002) needs this answer: one type test per message type, or a frozen lookup, depending on the number of types. With two request types the R1 spike could not tell the two apart.
 
 ### R3. `ValueTask` surface
 
@@ -77,6 +80,8 @@ Constraint: a behavior's `next` stays bound to that behavior's position, so call
 ### R5. Lifetime fast paths
 
 Resolve singleton handlers once, without violating the no-caching rule for scoped and transient handlers. Includes the per-scope cost of rebuilding wrapper caches in the scoped DI mediator.
+
+The generated path of ADR-002 has no per-scope caches: the handler checks run once per container. What remains there is the resolve itself, which cost 27 to 91 ns over the direct call in the R1 spike.
 
 ### R6. Low-level techniques
 
