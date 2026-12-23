@@ -31,7 +31,6 @@ Each invariant should be pinned by a test. Before changing dispatch code, check 
 
 Remove an entry once its ADR is accepted.
 
-- **Source generator shape.** ADR-001 stands: DI mode becomes AOT-clean through source generation. What the generator emits is undecided (a dispatch table, or a generated typed mediator; see R1 in `docs/performance.md`) and will be fixed by ADR-002. Until ADR-002 is accepted: do not continue the generator implementation, do not prepare a 1.2.0 release, and treat the dispatch-table API in `main` (`IMediatorDispatchTable` and related types, `AddMediator(table)`) as unreleased and subject to change.
 - **Pipeline behavior order.** Tests pin registration order; the roadmap lists DI-registration order as a non-goal. Do not change this behavior or document it as a contract until the owner decides.
 
 ## Open source and licensing
