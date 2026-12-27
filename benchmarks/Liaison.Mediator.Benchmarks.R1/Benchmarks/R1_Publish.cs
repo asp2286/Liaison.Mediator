@@ -1,4 +1,5 @@
 using BenchmarkDotNet.Attributes;
+using Liaison.Mediator.Benchmarks.R1.LibraryCore;
 using Liaison.Mediator.Benchmarks.R1.Messages;
 using Liaison.Mediator.Benchmarks.R1.Prototypes;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,7 @@ public class R1_Publish : R1Benchmark
     private ShapeHost? _libraryTable;
     private ShapeHost? _typedTable;
     private ShapeHost? _generated;
+    private ShapeHost? _libraryCore;
     private ShapeHost? _sourceGen;
 
     private Liaison.Mediator.INotificationHandler<PingNotification>[]? _handlers;
@@ -26,6 +28,8 @@ public class R1_Publish : R1Benchmark
     private Liaison.Mediator.IMediator? _typedTableMediator;
     private GeneratedMediator? _generatedMediator;
     private Liaison.Mediator.IMediator? _generatedInterface;
+    private LibraryCoreMediator? _libraryCoreMediator;
+    private Liaison.Mediator.IMediator? _libraryCoreInterface;
     private global::Mediator.Mediator? _sourceGenMediator;
     private global::Mediator.IMediator? _sourceGenInterface;
 
@@ -63,6 +67,12 @@ public class R1_Publish : R1Benchmark
         _generatedMediator.Publish(_notification).Wait();
         _generatedInterface.Publish(_notification).Wait();
 
+        _libraryCore = new ShapeHost(services => Shapes.AddLibraryCore(Handlers(services)));
+        _libraryCoreMediator = _libraryCore.Services.GetRequiredService<LibraryCoreMediator>();
+        _libraryCoreInterface = _libraryCore.Services.GetRequiredService<Liaison.Mediator.IMediator>();
+        _libraryCoreMediator.Publish(_notification).Wait();
+        _libraryCoreInterface.Publish(_notification).Wait();
+
         _sourceGen = new ShapeHost(services =>
         {
             Shapes.AddSourceGen(services);
@@ -89,6 +99,7 @@ public class R1_Publish : R1Benchmark
         _libraryTable?.Dispose();
         _typedTable?.Dispose();
         _generated?.Dispose();
+        _libraryCore?.Dispose();
         _sourceGen?.Dispose();
     }
 
@@ -148,6 +159,20 @@ public class R1_Publish : R1Benchmark
     public async Task Generated_Publish_Interface()
     {
         await _generatedInterface!.Publish(_notification, CancellationToken).ConfigureAwait(false);
+    }
+
+    [Benchmark]
+    [BenchmarkCategory(Categories.Aot)]
+    public async Task LibraryCore_Publish()
+    {
+        await _libraryCoreMediator!.Publish(_notification, CancellationToken).ConfigureAwait(false);
+    }
+
+    [Benchmark]
+    [BenchmarkCategory(Categories.Aot)]
+    public async Task LibraryCore_Publish_Interface()
+    {
+        await _libraryCoreInterface!.Publish(_notification, CancellationToken).ConfigureAwait(false);
     }
 
     [Benchmark]

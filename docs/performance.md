@@ -34,7 +34,8 @@ Hot path:
 - Both `Send` implementations are `async`.
 - Request wrappers return `Task<object?>`, which boxes value-type responses and allocates.
 - Builder mode with behaviors allocates closures on every call.
-- Container and table modes with behaviors allocate on every call: one state object, one delegate per behavior, and one position object per behavior beyond the fifth.
+- Container and table modes, and the typed core, with behaviors allocate on every call: one state object, one delegate per behavior, and one position object per behavior beyond the fifth.
+- With a publisher other than the two built-in ones, container and table modes and the typed core allocate on every Publish: an array of executors, and per handler a delegate and a closure.
 
 Build and tests:
 
@@ -59,6 +60,8 @@ Constraints either shape must meet: handlers stay explicitly registered by the u
 Experiment: prototype both under `benchmarks/`, measure Send, Publish and per-scope cost against the current DI path and against the leading source-generated competitor, on JIT and Native AOT. Outcome: ADR-002.
 
 Closed by [ADR-002](adr/ADR-002-source-generator-shape.md): the generator emits a mediator with typed overloads, over a typed dispatch core that lives in the library. The experiment was run on 2026-12-21, on a shared cloud VM. The prototypes, their self-checks, the benchmark classes and the measurements are in `benchmarks/Liaison.Mediator.Benchmarks.R1`; start with its README. The project is removed together with the dispatch-table API, as the ADR's order of work says; commit `e01e5f3` keeps it.
+
+The core has since moved into the library (`TypedDispatch`), and the layout that the ADR decided on was measured on 2026-12-24 on the same kind of machine: the core in another assembly than the mediator, and a catch at the entry of `Send`. The gain over container mode held: Send through `IMediator` 1.7 to 1.8 times faster and 96 B instead of 240 B, per scope 5.1 to 6.1 times faster. Against the spike's prototype the layout cost a median of 2 ns on the typed overload and of 5 ns through `IMediator`. The record is `benchmarks/Liaison.Mediator.Benchmarks.R1/LibraryCore/README.md`.
 
 ### R2. Lookup cost on the generic entry points
 

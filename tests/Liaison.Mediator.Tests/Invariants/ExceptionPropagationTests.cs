@@ -33,7 +33,7 @@ public class ExceptionPropagationTests
         get
         {
             var data = new TheoryData<DispatchMode, int, bool>();
-            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table })
+            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore })
             {
                 for (var failingBehavior = 0; failingBehavior < BehaviorCount; failingBehavior++)
                 {

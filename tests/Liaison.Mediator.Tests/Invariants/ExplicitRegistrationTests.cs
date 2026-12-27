@@ -75,6 +75,13 @@ public class ExplicitRegistrationTests
 
     private static IServiceCollection AddMediator(IServiceCollection services, DispatchMode mode)
     {
+        if (mode == DispatchMode.TypedCore)
+        {
+            return TypedCoreMediator.AddTo(
+                services,
+                new KnownMessages().Request<DiscoverableRequest, string>().Notification<DiscoverableNotification>());
+        }
+
         if (mode != DispatchMode.Table)
         {
             return services.AddMediator();

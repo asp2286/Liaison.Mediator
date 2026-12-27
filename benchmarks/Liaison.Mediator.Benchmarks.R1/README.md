@@ -8,6 +8,10 @@ container dispatch and against a source-generated competitor, on JIT and on Nati
 Nothing here ships, and nothing in `src/` refers to it. This file records what was built and what
 was measured. The conclusions and the decision belong to ADR-002.
 
+ADR-002 then moved the dispatch core into the library. The measurement of that layout is a record
+of its own: [`LibraryCore/README.md`](LibraryCore/README.md). The tables in this file predate it
+and do not have its rows.
+
 ## What is here
 
 | Path | Content |
@@ -16,6 +20,7 @@ was measured. The conclusions and the decision belong to ADR-002.
 | `Prototypes/GeneratedMediator.cs` | Shape "generated mediator", written by hand the way generator output would look: an `IMediator` implementation with one typed overload per message type and a runtime-type path behind the `IMediator` entry points. The runtime-type path for requests exists in two forms: one type test per request type, and a frozen-dictionary lookup. |
 | `Prototypes/TypedTableMediator.cs` | Shape "dispatch table", built as well as that shape allows: entries typed by response, state kept per container. |
 | `Prototypes/LookupFiller.cs` | 62 filler keys, so that the type lookups hash like those of an application with about 64 message types. |
+| `LibraryCore/` | The generated mediator again, over the library's own core (`TypedDispatch`), and the record of its measurement. Added after ADR-002. |
 | `PrototypeChecks.cs` | Self-checks: the dispatch invariants, run against the library's container and table modes (the control) and against every prototype. |
 | `Shapes.cs` | One registration per measured variant, the competitor included. |
 | `Benchmarks/` | Send, Send through behaviors, Publish, and the per-scope scenario. |
@@ -47,6 +52,7 @@ dotnet run -c Release --project benchmarks/Liaison.Mediator.Benchmarks.R1 --fram
 - `Generated…Interface`: the same mediator called through `IMediator`, with one type test per request type.
 - `GeneratedLookup…Interface`: the same, with the frozen-dictionary lookup instead of the type tests.
 - `SourceGen`: martinothamar/Mediator through its typed overload. `SourceGen…Interface`: through its `IMediator`.
+- `LibraryCore…`: the generated mediator over the library's core. Described in `LibraryCore/README.md`.
 
 Handlers and behaviors are scoped in every row. The Liaison handler returns `Task<Pong>`, so the direct call
 allocates 96 B, and 96 B in a mediator row means that the mediator added nothing. The competitor's

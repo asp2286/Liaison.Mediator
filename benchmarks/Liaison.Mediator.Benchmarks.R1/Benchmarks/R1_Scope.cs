@@ -1,4 +1,5 @@
 using BenchmarkDotNet.Attributes;
+using Liaison.Mediator.Benchmarks.R1.LibraryCore;
 using Liaison.Mediator.Benchmarks.R1.Messages;
 using Liaison.Mediator.Benchmarks.R1.Prototypes;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,7 @@ public class R1_Scope : R1Benchmark
     private ServiceProvider? _libraryTable;
     private ServiceProvider? _typedTable;
     private ServiceProvider? _generated;
+    private ServiceProvider? _libraryCore;
     private ServiceProvider? _sourceGen;
 
     [GlobalSetup]
@@ -34,6 +36,7 @@ public class R1_Scope : R1Benchmark
         _libraryTable = Build(static services => Shapes.AddLibraryTable(Handlers(services)));
         _typedTable = Build(static services => Shapes.AddTypedTable(Handlers(services)));
         _generated = Build(static services => Shapes.AddGenerated(Handlers(services)));
+        _libraryCore = Build(static services => Shapes.AddLibraryCore(Handlers(services)));
         _sourceGen = Build(static services => Shapes.AddSourceGen(services));
     }
 
@@ -45,6 +48,7 @@ public class R1_Scope : R1Benchmark
         _libraryTable?.Dispose();
         _typedTable?.Dispose();
         _generated?.Dispose();
+        _libraryCore?.Dispose();
         _sourceGen?.Dispose();
     }
 
@@ -103,6 +107,26 @@ public class R1_Scope : R1Benchmark
     public async Task Generated_ScopeSend_Interface()
     {
         using var scope = _generated!.CreateScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<Liaison.Mediator.IMediator>();
+        var response = await mediator.Send(_request, CancellationToken).ConfigureAwait(false);
+        Consumer.Consume(response);
+    }
+
+    [Benchmark]
+    [BenchmarkCategory(Categories.Aot)]
+    public async Task LibraryCore_ScopeSend()
+    {
+        using var scope = _libraryCore!.CreateScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<LibraryCoreMediator>();
+        var response = await mediator.Send(_request, CancellationToken).ConfigureAwait(false);
+        Consumer.Consume(response);
+    }
+
+    [Benchmark]
+    [BenchmarkCategory(Categories.Aot)]
+    public async Task LibraryCore_ScopeSend_Interface()
+    {
+        using var scope = _libraryCore!.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<Liaison.Mediator.IMediator>();
         var response = await mediator.Send(_request, CancellationToken).ConfigureAwait(false);
         Consumer.Consume(response);

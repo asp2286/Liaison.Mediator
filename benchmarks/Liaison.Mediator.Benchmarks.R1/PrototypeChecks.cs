@@ -1,4 +1,5 @@
 using System.Reflection;
+using Liaison.Mediator.Benchmarks.R1.LibraryCore;
 using Liaison.Mediator.Benchmarks.R1.Messages;
 using Liaison.Mediator.Benchmarks.R1.Prototypes;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,18 +10,27 @@ namespace Liaison.Mediator.Benchmarks.R1;
 /// Self-checks for the prototypes: a prototype that breaks a dispatch invariant must not be measured.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Every check runs against the library's own modes as well. They are the control: a check that
 /// fails there is a wrong check. Where the modes are meant to differ, the check says so.
+/// </para>
+/// <para>
+/// The mediator over the library's typed core is checked here too. The library's tests cover that
+/// core on the JIT; under Native AOT these checks are what runs it.
+/// </para>
 /// </remarks>
 internal static class PrototypeChecks
 {
     private static readonly CheckedShape[] s_shapes =
     [
-        new("container mode (library)", Shapes.AddContainerMode, KnowsItsMessageTypes: false, SendIsAsyncMethod: true, WrapsConfigurationErrors: true),
-        new("table mode (library)", Shapes.AddLibraryTable, KnowsItsMessageTypes: true, SendIsAsyncMethod: true),
-        new("typed table (prototype)", Shapes.AddTypedTable, KnowsItsMessageTypes: true, SendIsAsyncMethod: false),
-        new("generated mediator (prototype)", Shapes.AddGenerated, KnowsItsMessageTypes: true, SendIsAsyncMethod: false),
-        new("generated mediator, lookup (prototype)", Shapes.AddGeneratedLookup, KnowsItsMessageTypes: true, SendIsAsyncMethod: false),
+        new("container mode (library)", Shapes.AddContainerMode, KnowsItsMessageTypes: false, SendFailsThroughTheTask: true, WrapsConfigurationErrors: true),
+        new("table mode (library)", Shapes.AddLibraryTable, KnowsItsMessageTypes: true, SendFailsThroughTheTask: true),
+        new("typed table (prototype)", Shapes.AddTypedTable, KnowsItsMessageTypes: true, SendFailsThroughTheTask: false),
+        new("generated mediator (prototype)", Shapes.AddGenerated, KnowsItsMessageTypes: true, SendFailsThroughTheTask: false),
+        new("generated mediator, lookup (prototype)", Shapes.AddGeneratedLookup, KnowsItsMessageTypes: true, SendFailsThroughTheTask: false),
+        new("generated mediator (library core)", Shapes.AddLibraryCore, KnowsItsMessageTypes: true, SendFailsThroughTheTask: true),
+        new("generated mediator, inline cast (library core)", Shapes.AddLibraryCoreInline, KnowsItsMessageTypes: true, SendFailsThroughTheTask: true),
+        new("generated mediator, cast and helper (library core)", Shapes.AddLibraryCoreAs, KnowsItsMessageTypes: true, SendFailsThroughTheTask: true),
     ];
 
     /// <summary>
@@ -42,7 +52,18 @@ internal static class PrototypeChecks
         }
 
         run.Shape = "generated mediator, typed overloads (prototype)";
-        CheckTypedOverloads(run);
+        CheckTypedOverloads(
+            run,
+            Shapes.AddGenerated,
+            static scope => new PrototypeOverloads(scope.ServiceProvider.GetRequiredService<GeneratedMediator>()),
+            sendFailsThroughTheTask: false);
+
+        run.Shape = "generated mediator, typed overloads (library core)";
+        CheckTypedOverloads(
+            run,
+            Shapes.AddLibraryCore,
+            static scope => new LibraryCoreOverloads(scope.ServiceProvider.GetRequiredService<LibraryCoreMediator>()),
+            sendFailsThroughTheTask: true);
 
         output.WriteLine($"{run.Passed} checks passed, {run.Failed} failed.");
         return run.Failed;
@@ -383,19 +404,21 @@ internal static class PrototypeChecks
             await Throws<ArgumentNullException>(() => mediator.Publish<PingNotification>(null!));
         });
 
-        // The shapes differ here, and this check pins what each one does; no invariant covers it.
+        // The shapes differ here, and this check pins what each one does.
         // The library's Send is an async method, so whatever is thrown inside it arrives through the
         // task it returns. The prototypes hand back the handler's task without a state machine of
         // their own, so what is thrown before a task exists leaves the Send call itself. A caller
         // that awaits the call directly sees no difference; one that starts several sends and awaits
-        // them together does.
+        // them together does. ADR-002 settled it for the generated path: a failure of Send never
+        // leaves the call. The library's typed core catches at its entry, and the mediator over it
+        // returns a failed task for what it detects itself.
         run.Check(
-            shape.SendIsAsyncMethod
+            shape.SendFailsThroughTheTask
                 ? "what Send throws before a task exists arrives through the task"
                 : "what Send throws before a task exists leaves the Send call",
             async () =>
             {
-                var atTheCall = !shape.SendIsAsyncMethod;
+                var atTheCall = !shape.SendFailsThroughTheTask;
 
                 using (var provider = Build(shape, static services =>
                     services.AddScoped<IRequestHandler<Ping, Pong>>(static _ => new ThrowingPingHandler())))
@@ -427,15 +450,19 @@ internal static class PrototypeChecks
             });
     }
 
-    private static void CheckTypedOverloads(CheckRun run)
+    private static void CheckTypedOverloads(
+        CheckRun run,
+        Func<IServiceCollection, IServiceCollection> add,
+        Func<IServiceScope, TypedOverloads> overloads,
+        bool sendFailsThroughTheTask)
     {
-        var shape = new CheckedShape("generated mediator", Shapes.AddGenerated, KnowsItsMessageTypes: true, SendIsAsyncMethod: false);
+        var shape = new CheckedShape("generated mediator", add, KnowsItsMessageTypes: true, sendFailsThroughTheTask);
 
         run.Check("Send returns the handler's response", async () =>
         {
             using var provider = Build(shape, AddTracingPingHandler);
             using var scope = provider.CreateScope();
-            var response = await Generated(scope).Send(new Ping(1));
+            var response = await overloads(scope).Send(new Ping(1));
             Expect(response == new Pong(2), $"response was {response}");
         });
 
@@ -443,7 +470,7 @@ internal static class PrototypeChecks
         {
             using var provider = Build(shape, static _ => { });
             using var scope = provider.CreateScope();
-            var error = await Throws<InvalidOperationException>(() => Generated(scope).Send(new Ping(1)));
+            var error = await Throws<InvalidOperationException>(() => overloads(scope).Send(new Ping(1)));
             Expect(error.Message == $"No handler registered for request type '{typeof(Ping).FullName}'.", error.Message);
         });
 
@@ -456,7 +483,7 @@ internal static class PrototypeChecks
                 AddBehavior(services, "b");
             });
             using var scope = provider.CreateScope();
-            await Generated(scope).Send(new Ping(1));
+            await overloads(scope).Send(new Ping(1));
             ExpectEvents(provider, "a>", "b>", "handler", "<b", "b>", "handler", "<b", "<a");
         });
 
@@ -464,7 +491,7 @@ internal static class PrototypeChecks
         {
             using var provider = Build(shape, AddOpenRequestHandler);
             using var scope = provider.CreateScope();
-            var mediator = Generated(scope);
+            var mediator = overloads(scope);
             var response = await mediator.Send(new OpenRequest(1));
             Expect(response == new Pong(2), $"response was {response}");
 
@@ -482,7 +509,7 @@ internal static class PrototypeChecks
                 AddNotificationHandler(services, "b");
             });
             using var scope = provider.CreateScope();
-            await Generated(scope).Publish(new PingNotification(1));
+            await overloads(scope).Publish(new PingNotification(1));
             ExpectEvents(provider, "a", "b");
         });
 
@@ -490,20 +517,29 @@ internal static class PrototypeChecks
         {
             using var provider = Build(shape, AddTracingPingHandler);
             using var scope = provider.CreateScope();
-            var mediator = Generated(scope);
+            var mediator = overloads(scope);
             await Throws<ArgumentNullException>(() => mediator.Send((Ping)null!));
+            await Throws<ArgumentNullException>(() => mediator.Send((OpenRequest)null!));
             await Throws<ArgumentNullException>(() => mediator.Publish((PingNotification)null!));
         });
 
-        run.Check("what Send throws before a task exists leaves the Send call", async () =>
-        {
-            using var provider = Build(shape, static services =>
-                services.AddScoped<IRequestHandler<Ping, Pong>>(static _ => new ThrowingPingHandler()));
-            using var scope = provider.CreateScope();
-            var mediator = Generated(scope);
-            Expect(await FailsAtTheCall(() => mediator.Send(new Ping(1))), "a handler that throws");
-            Expect(await FailsAtTheCall(() => mediator.Send((Ping)null!)), "a null request");
-        });
+        run.Check(
+            sendFailsThroughTheTask
+                ? "what Send throws before a task exists arrives through the task"
+                : "what Send throws before a task exists leaves the Send call",
+            async () =>
+            {
+                var atTheCall = !sendFailsThroughTheTask;
+
+                using var provider = Build(shape, static services =>
+                    services.AddScoped<IRequestHandler<Ping, Pong>>(static _ => new ThrowingPingHandler()));
+                using var scope = provider.CreateScope();
+                var mediator = overloads(scope);
+                Expect(await FailsAtTheCall(() => mediator.Send(new Ping(1))) == atTheCall, "a handler that throws");
+                Expect(await FailsAtTheCall(() => mediator.Send((Ping)null!)) == atTheCall, "a null request");
+                Expect(await FailsAtTheCall(() => mediator.Send((OpenRequest)null!)) == atTheCall, "a null request of an open type");
+                Expect(await FailsAtTheCall(() => mediator.Send(new DerivedOpenRequest(1))) == atTheCall, "a subclass the mediator does not know");
+            });
     }
 
     private static ServiceProvider Build(CheckedShape shape, Action<IServiceCollection> configure)
@@ -517,9 +553,6 @@ internal static class PrototypeChecks
 
     private static IMediator Mediator(IServiceScope scope)
         => scope.ServiceProvider.GetRequiredService<IMediator>();
-
-    private static GeneratedMediator Generated(IServiceScope scope)
-        => scope.ServiceProvider.GetRequiredService<GeneratedMediator>();
 
     private static void AddTracingPingHandler(IServiceCollection services)
         => services.AddScoped<IRequestHandler<Ping, Pong>>(
@@ -609,8 +642,37 @@ internal static class PrototypeChecks
         string Name,
         Func<IServiceCollection, IServiceCollection> Add,
         bool KnowsItsMessageTypes,
-        bool SendIsAsyncMethod,
+        bool SendFailsThroughTheTask,
         bool WrapsConfigurationErrors = false);
+
+    // The typed overloads of a generated mediator. Each mediator is a class of its own, so the
+    // checks reach the overloads through this.
+    private abstract class TypedOverloads
+    {
+        public abstract Task<Pong> Send(OpenRequest request);
+
+        public abstract Task<Pong> Send(Ping request);
+
+        public abstract Task Publish(PingNotification notification);
+    }
+
+    private sealed class PrototypeOverloads(GeneratedMediator mediator) : TypedOverloads
+    {
+        public override Task<Pong> Send(OpenRequest request) => mediator.Send(request);
+
+        public override Task<Pong> Send(Ping request) => mediator.Send(request);
+
+        public override Task Publish(PingNotification notification) => mediator.Publish(notification);
+    }
+
+    private sealed class LibraryCoreOverloads(LibraryCoreMediator mediator) : TypedOverloads
+    {
+        public override Task<Pong> Send(OpenRequest request) => mediator.Send(request);
+
+        public override Task<Pong> Send(Ping request) => mediator.Send(request);
+
+        public override Task Publish(PingNotification notification) => mediator.Publish(notification);
+    }
 
     private sealed class CheckRun(TextWriter output)
     {

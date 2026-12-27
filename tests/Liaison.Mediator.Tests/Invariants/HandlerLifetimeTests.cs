@@ -71,6 +71,10 @@ public class HandlerLifetimeTests
                 new[] { MediatorDispatch.ForRequest<Ping, string>() },
                 new[] { MediatorDispatch.ForNotification<Pinged>() }));
         }
+        else if (mode == DispatchMode.TypedCore)
+        {
+            TypedCoreMediator.AddTo(services, new KnownMessages().Request<Ping, string>().Notification<Pinged>());
+        }
         else
         {
             services.AddMediator();

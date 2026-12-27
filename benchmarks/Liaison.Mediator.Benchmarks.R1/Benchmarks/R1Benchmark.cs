@@ -19,6 +19,14 @@ namespace Liaison.Mediator.Benchmarks.R1.Benchmarks;
 /// <item><c>TypedTable</c>: prototype of the table shape with typed entries.</item>
 /// <item><c>Generated</c>: prototype of the generated mediator, called through its typed overload.</item>
 /// <item><c>Generated…Interface</c>: the same mediator called through <c>IMediator</c>.</item>
+/// <item><c>LibraryCore</c>: the generated mediator of ADR-002 over the core in the library, called through
+/// its typed overload. Against <c>Generated</c> it shows what the assembly boundary and the catch at the
+/// entry of Send cost.</item>
+/// <item><c>LibraryCore…Interface</c>: the same mediator called through <c>IMediator</c>.</item>
+/// <item><c>LibraryCoreInline…Interface</c>: the same call with the cast of the runtime-type path written
+/// out in the mediator instead of left to the library's <c>SendAs</c>.</item>
+/// <item><c>LibraryCoreAs…Interface</c>: the same call with the cast written out and the conversion of the
+/// task left to one helper call.</item>
 /// <item><c>SourceGen</c>: martinothamar/Mediator, through its typed overload or (<c>Interface</c>) its
 /// <c>IMediator</c>.</item>
 /// </list>
