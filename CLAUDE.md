@@ -81,8 +81,10 @@ Verify against the tree before relying on this section, and update it when the s
 
 ```
 src/Liaison.Mediator/               core library
+src/Liaison.Mediator.SourceGenerators/      source generator: implements IMediator in a class marked [GeneratedMediator] (ADR-002)
 tests/Liaison.Mediator.Tests/       unit tests; Invariants/ pins the semantics above, one class per invariant
 tests/Liaison.Mediator.Tests.NetStandard/   the same tests, run against the netstandard2.0 build
+tests/Liaison.Mediator.SourceGenerators.Tests/   generator tests: known types, diagnostics, generated text
 tests/AotSmokeTest/                 Native AOT smoke consumer (builder mode)
 samples/                            ManualBuilderSample, DependencyInjectionSample
 benchmarks/                         BenchmarkDotNet project, README updater, results/

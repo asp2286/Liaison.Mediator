@@ -219,7 +219,7 @@ public class PublishOrderTests
     private static NotificationHandlerExecutor Executor(Func<Task> handle)
         => new(new object(), (_, _) => handle());
 
-    private sealed record Notified : INotification;
+    internal sealed record Notified : INotification;
 
     private sealed class HandlerFailure : Exception
     {

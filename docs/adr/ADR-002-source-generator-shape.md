@@ -211,6 +211,64 @@ each of them, but do not fix them:
   projects that resolve the netstandard2.0 build can use the generator. The
   core itself builds for every target of the library.
 
+## Decided with the generator
+
+The generator PR answered the five questions above. The answers are recorded
+here so that the decision and what followed from it stay in one place.
+
+- **Asking for the mediator.** The application declares a partial class and
+  marks it with `[GeneratedMediator]`. The declaration is the request: without
+  one, nothing is generated and nothing is reported. Its name, namespace and
+  accessibility are the application's choice. The generated part implements
+  `IMediator`, adds the typed overloads, and adds a static
+  `AddTo(IServiceCollection)` that registers the mediator per scope, under its
+  own type and as `IMediator`. A fixed name was not taken: it would put a type
+  the application did not write into the application's code.
+- **Known message types.** The concrete, non-generic message types declared in
+  the project, plus the types named by
+  `[assembly: GeneratedMediatorInclude(typeof(...))]`: types from referenced
+  assemblies and closed constructions of generic types. No referenced assembly
+  is scanned. A message type that the mediator cannot know, declared or
+  included, is reported by a build warning that says why (`LIAISONGEN001` to
+  `LIAISONGEN004`). An include that cannot name a message type is a build
+  error (`LIAISONGEN005`).
+- **Runtime-type path.** One type test per message type, in the order of the
+  fully qualified type names: the form the spike measured. The choice between
+  it and a frozen lookup still waits for R2, which needs a benchmark scenario
+  with many message types. The form is private to generated code, so changing
+  it later breaks nothing.
+- **Packaging.** The generator gets its own package, which depends on exactly
+  the library version it was built with. A project that only updates the
+  library then gets no generator it did not ask for. The release workflow does
+  not pack the generator yet, and until it does the project is not packable.
+- **Language version.** Generated code is written for C# 7.3, without nullable
+  annotations, and a test compiles it under that language version. The
+  generator itself needs the compiler of Visual Studio 2022 17.8 or of the
+  .NET 8 SDK (Roslyn 4.8), or a later one.
+
+The generator's input added two public attributes to the library:
+`GeneratedMediatorAttribute` and `GeneratedMediatorIncludeAttribute`.
+
+Of the points the spike did not cover, implementation settled two:
+
+- **Struct messages** are dispatched like any other message type. A struct is
+  sealed, so its typed overload uses the static type.
+- **Open-generic behaviors under Native AOT.** When dynamic code is
+  unavailable, the container refuses to close an open generic registration
+  over a value type. With `IPipelineBehavior<,>` registered as an open
+  generic, a request whose request type or response type is a struct therefore
+  fails under Native AOT. That includes every `IRequest` command, whose
+  response is `Unit`. The failure is the container's exception, and it arrives
+  through the task that `Send` returns. Requests whose request and response
+  are both reference types are not affected. For the others, behaviors are
+  registered closed. The generator does not see registrations, so it cannot
+  write them; that would need a further attribute and can be added without a
+  break. Observed with Microsoft.Extensions.DependencyInjection 10.0.0 on
+  .NET 10 and .NET 11.
+
+Still open: dozens of message types on the runtime-type path (R2), singleton
+handlers (R5), arm64 and the reference machines.
+
 ## Consequences
 
 - **Public API.** About two infrastructure types are added, and frozen once

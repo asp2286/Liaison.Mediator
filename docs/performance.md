@@ -28,6 +28,7 @@ Harness:
 - The published `Send_DI_Pipeline` rows also predate the fix that binds a behavior's `next` to its position. They show the old runner, whose allocation did not grow with the number of behaviors.
 - The README tables show Liaison against MediatR only; the direct-call baseline and the source-generated competitor are recorded in the result summaries but not rendered.
 - The benchmark project depends on a BenchmarkDotNet preview (0.16.0-preview.2), the first version that can target .NET 11.
+- The source-generated mediator has no rows in the benchmark project, and no scenario has many message types (R2). The numbers for its shape come from the mediator written by hand in the R1 project.
 
 Hot path:
 
@@ -41,6 +42,8 @@ Build and tests:
 
 - Warnings-as-errors is enabled only in `AotSmokeTest`, so the zero-warning rule is not enforced by CI.
 - The netstandard2.0 build is tested on the .NET 10 runtime only. It is not run on .NET Framework, nor on the older runtimes whose applications resolve it.
+- Generated code is written for C# 7.3, and a test compiles it under that language version. No project with an older compiler or on .NET Framework builds or runs a generated mediator.
+- CI has no Native AOT consumer of the generated path (ADR-002, step 4). Until it has one, AOT support of that path is not a claim.
 
 ## Research backlog
 
@@ -67,7 +70,7 @@ The core has since moved into the library (`TypedDispatch`), and the layout that
 
 Static generic caches (`Cache<T>.Value`) versus `Dictionary<Type, …>` versus `FrozenDictionary`. A static generic cache is keyed by the static type, so it is valid only together with the runtime-type check required by the dispatch-key invariant.
 
-The runtime-type path of the generated mediator (ADR-002) needs this answer: one type test per message type, or a frozen lookup, depending on the number of types. With two request types the R1 spike could not tell the two apart.
+The runtime-type path of the generated mediator (ADR-002) needs this answer: one type test per message type, or a frozen lookup, depending on the number of types. With two request types the R1 spike could not tell the two apart. Until it is answered, the generator emits one type test per message type.
 
 ### R3. `ValueTask` surface
 

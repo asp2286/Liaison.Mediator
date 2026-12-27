@@ -246,9 +246,9 @@ public class CancellationTokenTests
         return Task.CompletedTask;
     }
 
-    private sealed record Ping : IRequest<string>;
+    internal sealed record Ping : IRequest<string>;
 
-    private sealed record Notified : INotification;
+    internal sealed record Notified : INotification;
 
     private sealed class RelayPublisher : INotificationPublisher
     {

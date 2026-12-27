@@ -39,7 +39,7 @@ public class SendFailureSurfaceTests
         get
         {
             var data = new TheoryData<DispatchMode, int, int>();
-            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore })
+            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore, DispatchMode.Generated })
             {
                 foreach (var behaviorCount in PipelineLengths)
                 {
@@ -56,7 +56,8 @@ public class SendFailureSurfaceTests
 
     // The table path fails in one place for a type it has no entry for, and in another for an
     // entry without a handler. So does the typed-core path, for a type its mediator does not know
-    // and for one it knows. The other paths have nothing to declare.
+    // and for one it knows. The other paths have nothing to declare. The generated mediator knows
+    // the request type of these tests from the build; GeneratedMediatorTests has a type it does not know.
     public static TheoryData<DispatchMode, bool> RequestsWithoutAHandler => new()
     {
         { DispatchMode.Builder, false },
@@ -65,6 +66,7 @@ public class SendFailureSurfaceTests
         { DispatchMode.Table, true },
         { DispatchMode.TypedCore, false },
         { DispatchMode.TypedCore, true },
+        { DispatchMode.Generated, false },
     };
 
     // The first Send of a request type also checks its handlers; later ones only resolve the handler.
@@ -272,6 +274,10 @@ public class SendFailureSurfaceTests
         {
             TypedCoreMediator.AddTo(services, new KnownMessages().Request<Ping, string>());
         }
+        else if (mode == DispatchMode.Generated)
+        {
+            GeneratedTestMediator.AddTo(services);
+        }
         else
         {
             services.AddMediator();
@@ -280,9 +286,9 @@ public class SendFailureSurfaceTests
         return services.BuildServiceProvider(validateScopes: true);
     }
 
-    private sealed record Ping : IRequest<string>;
+    internal sealed record Ping : IRequest<string>;
 
-    private sealed record Command : IRequest;
+    internal sealed record Command : IRequest;
 
     private sealed class PongHandler : IRequestHandler<Ping, string>
     {

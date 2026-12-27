@@ -33,7 +33,7 @@ public class ExceptionPropagationTests
         get
         {
             var data = new TheoryData<DispatchMode, int, bool>();
-            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore })
+            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore, DispatchMode.Generated })
             {
                 for (var failingBehavior = 0; failingBehavior < BehaviorCount; failingBehavior++)
                 {
@@ -188,9 +188,9 @@ public class ExceptionPropagationTests
         Assert.Same(expected, thrown);
     }
 
-    private sealed record Ping : IRequest<string>;
+    internal sealed record Ping : IRequest<string>;
 
-    private sealed record Notified : INotification;
+    internal sealed record Notified : INotification;
 
     private sealed class HandlerFailure : Exception
     {

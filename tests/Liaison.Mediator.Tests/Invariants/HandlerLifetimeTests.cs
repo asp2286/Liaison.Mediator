@@ -75,6 +75,10 @@ public class HandlerLifetimeTests
         {
             TypedCoreMediator.AddTo(services, new KnownMessages().Request<Ping, string>().Notification<Pinged>());
         }
+        else if (mode == DispatchMode.Generated)
+        {
+            GeneratedTestMediator.AddTo(services);
+        }
         else
         {
             services.AddMediator();
@@ -126,9 +130,9 @@ public class HandlerLifetimeTests
         }
     }
 
-    private sealed record Ping : IRequest<string>;
+    internal sealed record Ping : IRequest<string>;
 
-    private sealed record Pinged : INotification;
+    internal sealed record Pinged : INotification;
 
     // Instances are recorded when they handle a message, not when they are constructed:
     // the container dispatch path also resolves handlers to count them, and that is not a dispatch.

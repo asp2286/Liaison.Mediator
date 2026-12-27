@@ -28,6 +28,13 @@ public enum DispatchMode
     /// container, and a <see cref="TypedCoreMediator"/> calls the core the way generated code will.
     /// </summary>
     TypedCore,
+
+    /// <summary>
+    /// A mediator that the source generator wrote: <see cref="GeneratedTestMediator"/>. Handlers come
+    /// from the container, and the mediator knows every message type of this project that generated
+    /// code can refer to.
+    /// </summary>
+    Generated,
 }
 
 /// <summary>
@@ -42,6 +49,7 @@ public static class DispatchModes
         DispatchMode.Container,
         DispatchMode.Table,
         DispatchMode.TypedCore,
+        DispatchMode.Generated,
     };
 
     /// <summary>The paths that resolve handlers from a container.</summary>
@@ -50,15 +58,16 @@ public static class DispatchModes
         DispatchMode.Container,
         DispatchMode.Table,
         DispatchMode.TypedCore,
+        DispatchMode.Generated,
     };
 
     /// <summary>Every dispatch path combined with every given value.</summary>
     public static TheoryData<DispatchMode, T> AllWith<T>(params T[] values)
-        => Combine(new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore }, values);
+        => Combine(new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore, DispatchMode.Generated }, values);
 
     /// <summary>The container paths combined with every given value.</summary>
     public static TheoryData<DispatchMode, T> ContainersWith<T>(params T[] values)
-        => Combine(new[] { DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore }, values);
+        => Combine(new[] { DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore, DispatchMode.Generated }, values);
 
     private static TheoryData<DispatchMode, T> Combine<T>(DispatchMode[] modes, T[] values)
     {
@@ -162,7 +171,8 @@ internal sealed class Registrations
 
     /// <summary>
     /// Makes a request type known to the dispatch table and to the typed-core mediator without
-    /// registering a handler for it. The other paths have nothing to declare.
+    /// registering a handler for it. The other paths have nothing to declare: the generated mediator
+    /// knows its message types from the build.
     /// </summary>
     public Registrations DeclareRequest<TRequest, TResponse>()
         where TRequest : IRequest<TResponse>
@@ -175,7 +185,8 @@ internal sealed class Registrations
 
     /// <summary>
     /// Makes a notification type known to the dispatch table and to the typed-core mediator without
-    /// registering a handler for it. The other paths have nothing to declare.
+    /// registering a handler for it. The other paths have nothing to declare: the generated mediator
+    /// knows its message types from the build.
     /// </summary>
     public Registrations DeclareNotification<TNotification>()
         where TNotification : INotification
@@ -230,6 +241,10 @@ internal sealed class Registrations
         else if (mode == DispatchMode.TypedCore)
         {
             TypedCoreMediator.AddTo(services, _knownMessages);
+        }
+        else if (mode == DispatchMode.Generated)
+        {
+            GeneratedTestMediator.AddTo(services);
         }
         else
         {

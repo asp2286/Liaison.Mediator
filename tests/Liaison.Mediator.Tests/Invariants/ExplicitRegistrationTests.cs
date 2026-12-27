@@ -82,6 +82,11 @@ public class ExplicitRegistrationTests
                 new KnownMessages().Request<DiscoverableRequest, string>().Notification<DiscoverableNotification>());
         }
 
+        if (mode == DispatchMode.Generated)
+        {
+            return GeneratedTestMediator.AddTo(services);
+        }
+
         if (mode != DispatchMode.Table)
         {
             return services.AddMediator();
@@ -93,9 +98,10 @@ public class ExplicitRegistrationTests
     }
 }
 
-// File-local, not private nested: assembly scanning skips private nested types, and these have to be found.
-// They take no dependencies, so the other scanning test in this assembly can register them without effect.
-file sealed class DiscoverableRequest : IRequest<string>
+// The handlers are file-local, not private nested: assembly scanning skips private nested types, and these
+// have to be found. They take no dependencies, so the other scanning test in this assembly can register
+// them without effect. The message types are internal: the generated mediator has to know them.
+internal sealed class DiscoverableRequest : IRequest<string>
 {
 }
 
@@ -105,7 +111,7 @@ file sealed class DiscoverableRequestHandler : IRequestHandler<DiscoverableReque
         => Task.FromResult("found by scanning");
 }
 
-file sealed class DiscoverableNotification : INotification
+internal sealed class DiscoverableNotification : INotification
 {
     public int TimesHandled { get; set; }
 }

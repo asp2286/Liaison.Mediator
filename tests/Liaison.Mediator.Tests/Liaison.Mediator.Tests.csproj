@@ -5,6 +5,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!--
+      LIAISONGEN004: the generated mediator cannot refer to a private or file-local message type.
+      Most tests of the other dispatch paths declare theirs that way, and the tests of the
+      generated one do so on purpose, for a type the mediator must not know.
+    -->
+    <NoWarn>$(NoWarn);LIAISONGEN004</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,6 +31,16 @@
     <ProjectReference Include="..\..\src\Liaison.Mediator\Liaison.Mediator.csproj" />
     <!-- Each target runs against the library build of the same framework; LibraryAssetTests checks it. -->
     <AssemblyMetadata Include="ExpectedLibraryTargetFramework" Value="$(TargetFrameworkMoniker)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The source generator runs in the build of this project: it writes the other part of
+      GeneratedTestMediator, and the tests of DispatchMode.Generated run against what it wrote.
+    -->
+    <ProjectReference Include="..\..\src\Liaison.Mediator.SourceGenerators\Liaison.Mediator.SourceGenerators.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>
