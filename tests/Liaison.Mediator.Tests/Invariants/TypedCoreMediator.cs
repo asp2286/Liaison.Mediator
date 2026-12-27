@@ -8,15 +8,15 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Liaison.Mediator.Tests.Invariants;
 
 /// <summary>
-/// A mediator over <see cref="TypedDispatch"/>, written by hand. It stands in for the output of the
-/// source generator, which does not exist yet, and uses the core the way generated code will: it
-/// finds the message by its runtime type, hands a type it knows to the core, and reports any other
-/// type as a missing entry.
+/// A mediator over <see cref="TypedDispatch"/>, written by hand. It uses the core the way the output
+/// of the source generator does: it finds the message by its runtime type, hands a type it knows to
+/// the core, and reports any other type as a missing entry. It keeps the core under test apart from
+/// the generator; <see cref="GeneratedTestMediator"/> is the generated counterpart.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Generated code will name each message type and test for it. The message types of these tests
-/// are private to their test classes, so this mediator keeps a route per type and looks it up.
+/// Generated code names each message type and tests for it. This mediator is told its message types
+/// by each test, so it keeps a route per type and looks it up.
 /// </para>
 /// <para>
 /// What happens here and not in the core is what generated code has to do itself: the null checks,

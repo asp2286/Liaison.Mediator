@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Runs the generator inside a compilation built by the test, against the oldest compiler the
+    generator supports (the Microsoft.CodeAnalysis.CSharp version below is the one it references).
+    What generated code does at run time is tested in Liaison.Mediator.Tests, which the SDK's
+    own compiler builds with the generator attached.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.10" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="coverlet.collector" Version="6.0.4">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      What the generator is expected to write, as files a reviewer can read.
+      WithCulture: MSBuild would otherwise read the "cs" in "Name.g.cs.txt" as the Czech culture
+      and move the file into a satellite assembly.
+    -->
+    <EmbeddedResource Include="Snapshots\**\*.txt" WithCulture="false" LogicalName="Snapshots/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Liaison.Mediator.SourceGenerators\Liaison.Mediator.SourceGenerators.csproj" />
+    <ProjectReference Include="..\..\src\Liaison.Mediator\Liaison.Mediator.csproj" />
+  </ItemGroup>
+
+</Project>

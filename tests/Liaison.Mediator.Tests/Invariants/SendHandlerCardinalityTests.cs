@@ -47,5 +47,5 @@ public class SendHandlerCardinalityTests
         Assert.Equal(0, calls);
     }
 
-    private sealed record Ping : IRequest<string>;
+    internal sealed record Ping : IRequest<string>;
 }

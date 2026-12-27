@@ -161,15 +161,58 @@ public class DispatchKeyTests
         Assert.Equal(0, calls);
     }
 
+    [Fact]
+    public async Task Send_Generated_ARuntimeTypeTheMediatorDoesNotKnowFails_EvenWhenItsBaseTypeIsKnown()
+    {
+        var calls = 0;
+
+        await using var sut = MediatorUnderTest.Create(DispatchMode.Generated, registrations => registrations
+            .Handle<BaseRequest, string>((_, _) =>
+            {
+                calls++;
+
+                return Task.FromResult("base");
+            }));
+
+        BaseRequest declaredAsBase = new UnknownDerivedRequest();
+
+        var error = await ConfigurationError.From(() => sut.Mediator.Send(declaredAsBase));
+
+        Assert.Contains(typeof(UnknownDerivedRequest).FullName!, error.Message);
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
+    public async Task Publish_Generated_ARuntimeTypeTheMediatorDoesNotKnowThrows_EvenWhenTheStaticTypeIsKnown()
+    {
+        var calls = 0;
+
+        await using var sut = MediatorUnderTest.Create(DispatchMode.Generated, registrations => registrations
+            .On<BaseNotification>((_, _) =>
+            {
+                calls++;
+
+                return Task.CompletedTask;
+            }));
+
+        // Keyed by the static type, this notification would be handed to the base-type handler.
+        // Treated as a publish with no handlers, it would be lost without a trace.
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => sut.Mediator.Publish<BaseNotification>(new UnknownDerivedNotification()));
+
+        Assert.Contains(typeof(UnknownDerivedNotification).FullName!, error.Message);
+        Assert.Equal(0, calls);
+    }
+
     private interface IAuditedRequest : IRequest<string>
     {
     }
 
-    private class BaseRequest : IRequest<string>
+    internal class BaseRequest : IRequest<string>
     {
     }
 
-    private sealed class DerivedRequest : BaseRequest, IAuditedRequest
+    internal sealed class DerivedRequest : BaseRequest, IAuditedRequest
     {
     }
 
@@ -177,11 +220,20 @@ public class DispatchKeyTests
     {
     }
 
-    private class BaseNotification : INotification
+    internal class BaseNotification : INotification
     {
     }
 
-    private sealed class DerivedNotification : BaseNotification, IAuditedNotification
+    internal sealed class DerivedNotification : BaseNotification, IAuditedNotification
+    {
+    }
+
+    // Private, so the generated mediator cannot refer to them and does not know them.
+    private sealed class UnknownDerivedRequest : BaseRequest
+    {
+    }
+
+    private sealed class UnknownDerivedNotification : BaseNotification
     {
     }
 }

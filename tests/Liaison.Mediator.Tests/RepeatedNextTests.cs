@@ -28,7 +28,7 @@ public class RepeatedNextTests
         get
         {
             var data = new TheoryData<DispatchMode, int, int>();
-            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore })
+            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore, DispatchMode.Generated })
             {
                 foreach (var behaviorCount in Lengths)
                 {
@@ -290,5 +290,5 @@ public class RepeatedNextTests
         }
     }
 
-    private sealed record Ping : IRequest<string>;
+    internal sealed record Ping : IRequest<string>;
 }

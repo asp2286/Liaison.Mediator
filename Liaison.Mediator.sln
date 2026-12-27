@@ -8,6 +8,10 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Liaison.Mediator.Tests", "t
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Liaison.Mediator.Tests.NetStandard", "tests\\Liaison.Mediator.Tests.NetStandard\\Liaison.Mediator.Tests.NetStandard.csproj", "{AB85A84B-0404-47D3-B3B6-EB8AF311CDC7}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Liaison.Mediator.SourceGenerators", "src\\Liaison.Mediator.SourceGenerators\\Liaison.Mediator.SourceGenerators.csproj", "{A69940BF-A5FF-4694-BEDD-A531B0AAEAC3}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Liaison.Mediator.SourceGenerators.Tests", "tests\\Liaison.Mediator.SourceGenerators.Tests\\Liaison.Mediator.SourceGenerators.Tests.csproj", "{27E53AAC-239D-4E38-9946-945C26977B18}"
+EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "AotSmokeTest", "tests\\AotSmokeTest\\AotSmokeTest.csproj", "{BEE94D73-E715-494B-919B-805F8E853C89}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Benchmarks", "Benchmarks", "{BFACF98B-2049-4D54-A8BE-15CDB6C2090B}"
@@ -44,6 +48,14 @@ Global
         {AB85A84B-0404-47D3-B3B6-EB8AF311CDC7}.Debug|Any CPU.Build.0 = Debug|Any CPU
         {AB85A84B-0404-47D3-B3B6-EB8AF311CDC7}.Release|Any CPU.ActiveCfg = Release|Any CPU
         {AB85A84B-0404-47D3-B3B6-EB8AF311CDC7}.Release|Any CPU.Build.0 = Release|Any CPU
+        {A69940BF-A5FF-4694-BEDD-A531B0AAEAC3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {A69940BF-A5FF-4694-BEDD-A531B0AAEAC3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {A69940BF-A5FF-4694-BEDD-A531B0AAEAC3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {A69940BF-A5FF-4694-BEDD-A531B0AAEAC3}.Release|Any CPU.Build.0 = Release|Any CPU
+        {27E53AAC-239D-4E38-9946-945C26977B18}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {27E53AAC-239D-4E38-9946-945C26977B18}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {27E53AAC-239D-4E38-9946-945C26977B18}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {27E53AAC-239D-4E38-9946-945C26977B18}.Release|Any CPU.Build.0 = Release|Any CPU
         {BEE94D73-E715-494B-919B-805F8E853C89}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
         {BEE94D73-E715-494B-919B-805F8E853C89}.Debug|Any CPU.Build.0 = Debug|Any CPU
         {BEE94D73-E715-494B-919B-805F8E853C89}.Release|Any CPU.ActiveCfg = Release|Any CPU

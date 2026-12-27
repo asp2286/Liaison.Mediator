@@ -336,7 +336,7 @@ public class TypedDispatchTests
         return services.BuildServiceProvider(validateScopes: true);
     }
 
-    private sealed record Ping : IRequest<string>;
+    internal sealed record Ping : IRequest<string>;
 
     private readonly record struct Measure(int Value) : IRequest<int>;
 

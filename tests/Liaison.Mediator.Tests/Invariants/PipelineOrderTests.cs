@@ -64,5 +64,5 @@ public class PipelineOrderTests
         Assert.Equal(expected, log);
     }
 
-    private sealed record Ping : IRequest<string>;
+    internal sealed record Ping : IRequest<string>;
 }
