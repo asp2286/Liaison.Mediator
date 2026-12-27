@@ -67,6 +67,26 @@ public class DispatchKeyTests
         Assert.Equal(0, calls);
     }
 
+    [Fact]
+    public async Task Send_TypedCore_AKnownDerivedTypeDoesNotBorrowTheBaseTypeHandler()
+    {
+        var calls = 0;
+
+        await using var sut = MediatorUnderTest.Create(DispatchMode.TypedCore, registrations => registrations
+            .Handle<BaseRequest, string>((_, _) =>
+            {
+                calls++;
+
+                return Task.FromResult("base");
+            })
+            .DeclareRequest<DerivedRequest, string>());
+
+        var error = await ConfigurationError.From(() => sut.Mediator.Send(new DerivedRequest()));
+
+        Assert.Contains(typeof(DerivedRequest).FullName!, error.Message);
+        Assert.Equal(0, calls);
+    }
+
     [Theory]
     [MemberData(nameof(DispatchModes.All), MemberType = typeof(DispatchModes))]
     public async Task Publish_SelectsTheHandlersOfTheRuntimeType_WhateverTheStaticType(DispatchMode mode)

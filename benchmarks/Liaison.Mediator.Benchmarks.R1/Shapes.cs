@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using Liaison.Mediator.Benchmarks.R1.LibraryCore;
 using Liaison.Mediator.Benchmarks.R1.Messages;
 using Liaison.Mediator.Benchmarks.R1.Prototypes;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,7 +9,8 @@ namespace Liaison.Mediator.Benchmarks.R1;
 
 /// <summary>
 /// Registers one mediator per call: the library's two container modes, the two prototype shapes,
-/// and the source-generated competitor. Handlers and behaviors are registered by the caller.
+/// the generated mediator over the library's typed core, and the source-generated competitor.
+/// Handlers and behaviors are registered by the caller.
 /// </summary>
 /// <remarks>
 /// Liaison and the competitor both expose an <c>AddMediator</c> extension on
@@ -63,6 +65,24 @@ internal static class Shapes
     /// </summary>
     public static IServiceCollection AddGeneratedLookup(IServiceCollection services)
         => GeneratedMediatorRegistration.AddGeneratedLookupMediator(services);
+
+    /// <summary>
+    /// The generated mediator of ADR-002 over the core in the library (<c>TypedDispatch</c>).
+    /// </summary>
+    public static IServiceCollection AddLibraryCore(IServiceCollection services)
+        => LibraryCoreMediatorRegistration.AddLibraryCoreMediator(services);
+
+    /// <summary>
+    /// The same mediator with the cast of its runtime-type path written out instead of left to the library.
+    /// </summary>
+    public static IServiceCollection AddLibraryCoreInline(IServiceCollection services)
+        => LibraryCoreMediatorRegistration.AddLibraryCoreInlineMediator(services);
+
+    /// <summary>
+    /// The same mediator with the cast written out and the conversion of the task left to one helper call.
+    /// </summary>
+    public static IServiceCollection AddLibraryCoreAs(IServiceCollection services)
+        => LibraryCoreMediatorRegistration.AddLibraryCoreAsMediator(services);
 
     /// <summary>
     /// The source-generated competitor (martinothamar/Mediator), scoped, with its default sequential

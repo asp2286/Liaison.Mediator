@@ -1,4 +1,5 @@
 using BenchmarkDotNet.Attributes;
+using Liaison.Mediator.Benchmarks.R1.LibraryCore;
 using Liaison.Mediator.Benchmarks.R1.Messages;
 using Liaison.Mediator.Benchmarks.R1.Prototypes;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,9 @@ public class R1_Send : R1Benchmark
     private ShapeHost? _typedTable;
     private ShapeHost? _generated;
     private ShapeHost? _generatedLookup;
+    private ShapeHost? _libraryCore;
+    private ShapeHost? _libraryCoreInline;
+    private ShapeHost? _libraryCoreAs;
     private ShapeHost? _sourceGen;
 
     private Liaison.Mediator.IRequestHandler<Ping, Pong>? _handler;
@@ -28,6 +32,10 @@ public class R1_Send : R1Benchmark
     private GeneratedMediator? _generatedMediator;
     private Liaison.Mediator.IMediator? _generatedInterface;
     private Liaison.Mediator.IMediator? _generatedLookupInterface;
+    private LibraryCoreMediator? _libraryCoreMediator;
+    private Liaison.Mediator.IMediator? _libraryCoreInterface;
+    private Liaison.Mediator.IMediator? _libraryCoreInlineInterface;
+    private Liaison.Mediator.IMediator? _libraryCoreAsInterface;
     private global::Mediator.Mediator? _sourceGenMediator;
     private global::Mediator.IMediator? _sourceGenInterface;
 
@@ -65,6 +73,20 @@ public class R1_Send : R1Benchmark
         _generatedLookupInterface = _generatedLookup.Services.GetRequiredService<Liaison.Mediator.IMediator>();
         Expect(_generatedLookupInterface.Send(_request).Result == new Pong(43), nameof(GeneratedLookup_Send_Interface));
 
+        _libraryCore = new ShapeHost(static services => Shapes.AddLibraryCore(Handlers(services)));
+        _libraryCoreMediator = _libraryCore.Services.GetRequiredService<LibraryCoreMediator>();
+        _libraryCoreInterface = _libraryCore.Services.GetRequiredService<Liaison.Mediator.IMediator>();
+        Expect(_libraryCoreMediator.Send(_request).Result == new Pong(43), nameof(LibraryCore_Send));
+        Expect(_libraryCoreInterface.Send(_request).Result == new Pong(43), nameof(LibraryCore_Send_Interface));
+
+        _libraryCoreInline = new ShapeHost(static services => Shapes.AddLibraryCoreInline(Handlers(services)));
+        _libraryCoreInlineInterface = _libraryCoreInline.Services.GetRequiredService<Liaison.Mediator.IMediator>();
+        Expect(_libraryCoreInlineInterface.Send(_request).Result == new Pong(43), nameof(LibraryCoreInline_Send_Interface));
+
+        _libraryCoreAs = new ShapeHost(static services => Shapes.AddLibraryCoreAs(Handlers(services)));
+        _libraryCoreAsInterface = _libraryCoreAs.Services.GetRequiredService<Liaison.Mediator.IMediator>();
+        Expect(_libraryCoreAsInterface.Send(_request).Result == new Pong(43), nameof(LibraryCoreAs_Send_Interface));
+
         _sourceGen = new ShapeHost(static services => Shapes.AddSourceGen(services));
         _sourceGenMediator = _sourceGen.Services.GetRequiredService<global::Mediator.Mediator>();
         _sourceGenInterface = _sourceGen.Services.GetRequiredService<global::Mediator.IMediator>();
@@ -81,6 +103,9 @@ public class R1_Send : R1Benchmark
         _typedTable?.Dispose();
         _generated?.Dispose();
         _generatedLookup?.Dispose();
+        _libraryCore?.Dispose();
+        _libraryCoreInline?.Dispose();
+        _libraryCoreAs?.Dispose();
         _sourceGen?.Dispose();
     }
 
@@ -146,6 +171,38 @@ public class R1_Send : R1Benchmark
     public async Task GeneratedLookup_Send_Interface()
     {
         var response = await _generatedLookupInterface!.Send(_request, CancellationToken).ConfigureAwait(false);
+        Consumer.Consume(response);
+    }
+
+    [Benchmark]
+    [BenchmarkCategory(Categories.Aot)]
+    public async Task LibraryCore_Send()
+    {
+        var response = await _libraryCoreMediator!.Send(_request, CancellationToken).ConfigureAwait(false);
+        Consumer.Consume(response);
+    }
+
+    [Benchmark]
+    [BenchmarkCategory(Categories.Aot)]
+    public async Task LibraryCore_Send_Interface()
+    {
+        var response = await _libraryCoreInterface!.Send(_request, CancellationToken).ConfigureAwait(false);
+        Consumer.Consume(response);
+    }
+
+    [Benchmark]
+    [BenchmarkCategory(Categories.Aot)]
+    public async Task LibraryCoreInline_Send_Interface()
+    {
+        var response = await _libraryCoreInlineInterface!.Send(_request, CancellationToken).ConfigureAwait(false);
+        Consumer.Consume(response);
+    }
+
+    [Benchmark]
+    [BenchmarkCategory(Categories.Aot)]
+    public async Task LibraryCoreAs_Send_Interface()
+    {
+        var response = await _libraryCoreAsInterface!.Send(_request, CancellationToken).ConfigureAwait(false);
         Consumer.Consume(response);
     }
 
