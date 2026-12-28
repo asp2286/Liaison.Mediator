@@ -24,11 +24,13 @@ Harness:
 - Competitors are MediatR 12.5.0 and martinothamar/Mediator 3.0.2. Foundatio.Mediator and Blazing.Mediator are missing.
 - Each competitor runs in the configuration matched to ours only. The configuration its own documentation recommends is not measured (for martinothamar/Mediator: Singleton lifetime, which needs a second benchmark assembly).
 - No cold-start or Native AOT scenarios.
-- Published numbers (README, `benchmarks/results/`) predate the current harness: net8.0, MediatR only, no direct-call baseline, no per-scope scenario. They need a rerun on the reference machines.
+- Published numbers (README, `benchmarks/results/`) predate the current harness: net8.0, MediatR only, no direct-call baseline, no per-scope scenario, no generated mediator. They need a rerun on the reference machines.
 - The published `Send_DI_Pipeline` rows also predate the fix that binds a behavior's `next` to its position. They show the old runner, whose allocation did not grow with the number of behaviors.
-- The README tables show Liaison against MediatR only; the direct-call baseline and the source-generated competitor are recorded in the result summaries but not rendered.
+- The README tables show Liaison's container mode against MediatR only. The direct-call baseline and both generated mediators, Liaison's and the competitor's, are recorded in the result summaries but not rendered.
 - The benchmark project depends on a BenchmarkDotNet preview (0.16.0-preview.2), the first version that can target .NET 11.
-- The source-generated mediator has no rows in the benchmark project, and no scenario has many message types (R2). The numbers for its shape come from a mediator written by hand in the R1 project, which is no longer in the tree (see R1 below). Until those rows exist, no benchmark in the tree measures the generated path.
+- The rows of Liaison's generated mediator, the typed rows of the competitor and the R2 project were added without numbers. Until they are run on the reference machines, every number for the generated path comes from a shared cloud VM: the R1 experiment (see R1 below) and the pull request that added the generator.
+- The summary tool keeps a report file only if it was written within 10 minutes of the newest one, and does not say which files it left out. BenchmarkDotNet writes the report of a class when that class finishes, and `Send_DI_Pipeline` runs last with 56 cases: unless those finish within 10 minutes, the summary holds that class alone. Six report files with times 15 minutes apart gave a summary of one class. Until the tool is fixed, a summary is complete only if its `Source files` line says 6.
+- In `Publish_DI`, the competitor's rows await its `ValueTask` inside an `async` method, while the Liaison and MediatR rows hand their task to BenchmarkDotNet. That wrapper is work that only the competitor's rows carry. Its size has not been measured.
 
 Hot path:
 
@@ -72,6 +74,8 @@ The core has since moved into the library (`TypedDispatch`), and the layout that
 Static generic caches (`Cache<T>.Value`) versus `Dictionary<Type, …>` versus `FrozenDictionary`. A static generic cache is keyed by the static type, so it is valid only together with the runtime-type check required by the dispatch-key invariant.
 
 The runtime-type path of the generated mediator (ADR-002) needs this answer: one type test per message type, or a frozen lookup, depending on the number of types. With two request types the R1 spike could not tell the two apart. Until it is answered, the generator emits one type test per message type.
+
+The benchmark for it is `benchmarks/Liaison.Mediator.Benchmarks.R2`: Send through `IMediator` on a generated mediator that knows 64 request types, at five positions among them, next to the same mediator written by hand with a frozen lookup. It has not been run on a reference machine yet. Its README says how to run it, how to read the result and what the rows leave out.
 
 ### R3. `ValueTask` surface
 

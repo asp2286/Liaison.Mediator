@@ -8,16 +8,26 @@ namespace Liaison.Mediator.Benchmarks.Benchmarks;
 /// <summary>
 /// Publish through a mediator resolved from a DI scope: N scoped handlers, sequential publisher. Like for like.
 /// </summary>
+/// <remarks>
+/// A generated mediator has two rows: called through its <c>IMediator</c>, and (<c>Typed</c>) through
+/// the overload of its own class for the notification type. Compare interface with interface and typed
+/// with typed.
+/// </remarks>
 public class Publish_DI : BenchmarkBase
 {
     private Liaison.Mediator.INotificationHandler<PingNotification>[]? _handlers;
     private Liaison.Mediator.IMediator? _liaisonMediator;
+    private Liaison.Mediator.IMediator? _liaisonGenMediator;
+    private LiaisonGeneratedMediator? _liaisonGenTypedMediator;
     private MediatR.IMediator? _mediatRMediator;
     private global::Mediator.IMediator? _sourceGenMediator;
+    private global::Mediator.Mediator? _sourceGenTypedMediator;
     private ServiceProvider? _liaisonProvider;
+    private ServiceProvider? _liaisonGenProvider;
     private ServiceProvider? _mediatRProvider;
     private ServiceProvider? _sourceGenProvider;
     private IServiceScope? _liaisonScope;
+    private IServiceScope? _liaisonGenScope;
     private IServiceScope? _mediatRScope;
     private IServiceScope? _sourceGenScope;
 
@@ -43,6 +53,21 @@ public class Publish_DI : BenchmarkBase
         _handlers = _liaisonScope.ServiceProvider
             .GetServices<Liaison.Mediator.INotificationHandler<PingNotification>>()
             .ToArray();
+
+        var liaisonGenServices = new ServiceCollection();
+        for (var i = 0; i < HandlerCount; i++)
+        {
+            liaisonGenServices.AddScoped<Liaison.Mediator.INotificationHandler<PingNotification>, PingNotificationHandler>();
+        }
+
+        Registration.AddLiaisonGenerated(liaisonGenServices);
+
+        _liaisonGenProvider = liaisonGenServices.BuildServiceProvider();
+        _liaisonGenScope = _liaisonGenProvider.CreateScope();
+        _liaisonGenMediator = _liaisonGenScope.ServiceProvider.GetRequiredService<Liaison.Mediator.IMediator>();
+        _liaisonGenTypedMediator = _liaisonGenScope.ServiceProvider.GetRequiredService<LiaisonGeneratedMediator>();
+
+        _ = _liaisonGenScope.ServiceProvider.GetServices<Liaison.Mediator.INotificationHandler<PingNotification>>();
 
         var mediatRServices = new ServiceCollection();
         for (var i = 0; i < HandlerCount; i++)
@@ -70,6 +95,7 @@ public class Publish_DI : BenchmarkBase
         _sourceGenProvider = sourceGenServices.BuildServiceProvider();
         _sourceGenScope = _sourceGenProvider.CreateScope();
         _sourceGenMediator = _sourceGenScope.ServiceProvider.GetRequiredService<global::Mediator.IMediator>();
+        _sourceGenTypedMediator = _sourceGenScope.ServiceProvider.GetRequiredService<global::Mediator.Mediator>();
 
         _ = _sourceGenScope.ServiceProvider.GetServices<global::Mediator.INotificationHandler<PingNotification>>();
     }
@@ -79,6 +105,8 @@ public class Publish_DI : BenchmarkBase
     {
         _liaisonScope?.Dispose();
         _liaisonProvider?.Dispose();
+        _liaisonGenScope?.Dispose();
+        _liaisonGenProvider?.Dispose();
         _mediatRScope?.Dispose();
         _mediatRProvider?.Dispose();
         _sourceGenScope?.Dispose();
@@ -102,6 +130,18 @@ public class Publish_DI : BenchmarkBase
     }
 
     [Benchmark]
+    public Task LiaisonGen_Publish()
+    {
+        return _liaisonGenMediator!.Publish(_notification, CancellationToken);
+    }
+
+    [Benchmark]
+    public Task LiaisonGenTyped_Publish()
+    {
+        return _liaisonGenTypedMediator!.Publish(_notification, CancellationToken);
+    }
+
+    [Benchmark]
     public Task MediatR_Publish()
     {
         return _mediatRMediator!.Publish(_notification, CancellationToken);
@@ -111,5 +151,11 @@ public class Publish_DI : BenchmarkBase
     public async Task SourceGen_Publish()
     {
         await _sourceGenMediator!.Publish(_notification, CancellationToken).ConfigureAwait(false);
+    }
+
+    [Benchmark]
+    public async Task SourceGenTyped_Publish()
+    {
+        await _sourceGenTypedMediator!.Publish(_notification, CancellationToken).ConfigureAwait(false);
     }
 }

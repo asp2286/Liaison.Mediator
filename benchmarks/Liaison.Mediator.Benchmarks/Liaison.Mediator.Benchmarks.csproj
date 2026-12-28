@@ -17,5 +17,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Liaison.Mediator/Liaison.Mediator.csproj" />
+    <!-- The source generator runs in the build of this project and writes the other part of LiaisonGeneratedMediator. -->
+    <ProjectReference Include="../../src/Liaison.Mediator.SourceGenerators/Liaison.Mediator.SourceGenerators.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>
