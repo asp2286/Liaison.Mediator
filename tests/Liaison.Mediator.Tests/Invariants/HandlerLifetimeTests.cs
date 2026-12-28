@@ -65,13 +65,7 @@ public class HandlerLifetimeTests
         services.AddSingleton<InstanceLog>();
         register(services);
 
-        if (mode == DispatchMode.Table)
-        {
-            services.AddMediator(new MediatorDispatchTable(
-                new[] { MediatorDispatch.ForRequest<Ping, string>() },
-                new[] { MediatorDispatch.ForNotification<Pinged>() }));
-        }
-        else if (mode == DispatchMode.TypedCore)
+        if (mode == DispatchMode.TypedCore)
         {
             TypedCoreMediator.AddTo(services, new KnownMessages().Request<Ping, string>().Notification<Pinged>());
         }

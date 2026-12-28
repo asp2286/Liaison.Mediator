@@ -8,7 +8,7 @@ namespace Liaison.Mediator.Tests.Invariants;
 
 /// <summary>
 /// Invariant: registration is explicit by default. Only the <c>AddMediator</c> overload
-/// that takes assemblies looks for handlers; the others use what the caller registered.
+/// that takes assemblies looks for handlers; every other path uses what the caller registered.
 /// </summary>
 public class ExplicitRegistrationTests
 {
@@ -87,14 +87,7 @@ public class ExplicitRegistrationTests
             return GeneratedTestMediator.AddTo(services);
         }
 
-        if (mode != DispatchMode.Table)
-        {
-            return services.AddMediator();
-        }
-
-        return services.AddMediator(new MediatorDispatchTable(
-            new[] { MediatorDispatch.ForRequest<DiscoverableRequest, string>() },
-            new[] { MediatorDispatch.ForNotification<DiscoverableNotification>() }));
+        return services.AddMediator();
     }
 }
 

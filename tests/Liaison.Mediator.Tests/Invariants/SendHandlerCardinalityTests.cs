@@ -21,6 +21,18 @@ public class SendHandlerCardinalityTests
         Assert.Contains(typeof(Ping).FullName!, error.Message);
     }
 
+    [Fact]
+    public async Task Send_Container_WithNoHandler_IsReportedByTheMediator_NotByTheContainer()
+    {
+        await using var sut = MediatorUnderTest.Create(DispatchMode.Container, _ => { });
+
+        var error = await ConfigurationError.From(() => sut.Mediator.Send(new Ping()));
+
+        // The container's own error, for the handler service it cannot find, names the request
+        // type as well. The wording is what tells the mediator's check from it.
+        Assert.Contains("No handler registered for request type", error.Message);
+    }
+
     [Theory]
     [MemberData(nameof(DispatchModes.All), MemberType = typeof(DispatchModes))]
     public async Task Send_WithSeveralHandlers_IsAConfigurationError_AndInvokesNone(DispatchMode mode)

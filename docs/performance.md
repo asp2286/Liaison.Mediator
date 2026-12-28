@@ -28,15 +28,15 @@ Harness:
 - The published `Send_DI_Pipeline` rows also predate the fix that binds a behavior's `next` to its position. They show the old runner, whose allocation did not grow with the number of behaviors.
 - The README tables show Liaison against MediatR only; the direct-call baseline and the source-generated competitor are recorded in the result summaries but not rendered.
 - The benchmark project depends on a BenchmarkDotNet preview (0.16.0-preview.2), the first version that can target .NET 11.
-- The source-generated mediator has no rows in the benchmark project, and no scenario has many message types (R2). The numbers for its shape come from the mediator written by hand in the R1 project.
+- The source-generated mediator has no rows in the benchmark project, and no scenario has many message types (R2). The numbers for its shape come from a mediator written by hand in the R1 project, which is no longer in the tree (see R1 below). Until those rows exist, no benchmark in the tree measures the generated path.
 
 Hot path:
 
 - Both `Send` implementations are `async`.
 - Request wrappers return `Task<object?>`, which boxes value-type responses and allocates.
 - Builder mode with behaviors allocates closures on every call.
-- Container and table modes, and the typed core, with behaviors allocate on every call: one state object, one delegate per behavior, and one position object per behavior beyond the fifth.
-- With a publisher other than the two built-in ones, container and table modes and the typed core allocate on every Publish: an array of executors, and per handler a delegate and a closure.
+- Container mode and the typed core, with behaviors, allocate on every call: one state object, one delegate per behavior, and one position object per behavior beyond the fifth.
+- With a publisher other than the two built-in ones, container mode and the typed core allocate on every Publish: an array of executors, and per handler a delegate and a closure.
 
 Build and tests:
 
@@ -63,9 +63,9 @@ Constraints either shape must meet: handlers stay explicitly registered by the u
 
 Experiment: prototype both under `benchmarks/`, measure Send, Publish and per-scope cost against the current DI path and against the leading source-generated competitor, on JIT and Native AOT. Outcome: ADR-002.
 
-Closed by [ADR-002](adr/ADR-002-source-generator-shape.md): the generator emits a mediator with typed overloads, over a typed dispatch core that lives in the library. The experiment was run on 2026-12-21, on a shared cloud VM. The prototypes, their self-checks, the benchmark classes and the measurements are in `benchmarks/Liaison.Mediator.Benchmarks.R1`; start with its README. The project is removed together with the dispatch-table API, as the ADR's order of work says; commit `e01e5f3` keeps it.
+Closed by [ADR-002](adr/ADR-002-source-generator-shape.md): the generator emits a mediator with typed overloads, over a typed dispatch core that lives in the library. The experiment was run on 2026-12-21, on a shared cloud VM. The prototypes, their self-checks, the benchmark classes and the measurements were in `benchmarks/Liaison.Mediator.Benchmarks.R1`. That project was removed together with the dispatch-table API, as the ADR's order of work says. Commit `98466d7` has it, with both records of measurements; start with its README there.
 
-The core has since moved into the library (`TypedDispatch`), and the layout that the ADR decided on was measured on 2026-12-24 on the same kind of machine: the core in another assembly than the mediator, and a catch at the entry of `Send`. The gain over container mode held: Send through `IMediator` 1.7 to 1.8 times faster and 96 B instead of 240 B, per scope 5.1 to 6.1 times faster. Against the spike's prototype the layout cost a median of 2 ns on the typed overload and of 5 ns through `IMediator`. The record is `benchmarks/Liaison.Mediator.Benchmarks.R1/LibraryCore/README.md`.
+The core has since moved into the library (`TypedDispatch`), and the layout that the ADR decided on was measured on 2026-12-24 on the same kind of machine: the core in another assembly than the mediator, and a catch at the entry of `Send`. The gain over container mode held: Send through `IMediator` 1.7 to 1.8 times faster and 96 B instead of 240 B, per scope 5.1 to 6.1 times faster. Against the spike's prototype the layout cost a median of 2 ns on the typed overload and of 5 ns through `IMediator`. The record is `benchmarks/Liaison.Mediator.Benchmarks.R1/LibraryCore/README.md` at that commit.
 
 ### R2. Lookup cost on the generic entry points
 

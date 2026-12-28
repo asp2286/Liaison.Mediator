@@ -48,26 +48,6 @@ public class DispatchKeyTests
     }
 
     [Fact]
-    public async Task Send_Table_AnEntryForTheDerivedTypeDoesNotBorrowTheBaseTypeHandler()
-    {
-        var calls = 0;
-
-        await using var sut = MediatorUnderTest.Create(DispatchMode.Table, registrations => registrations
-            .Handle<BaseRequest, string>((_, _) =>
-            {
-                calls++;
-
-                return Task.FromResult("base");
-            })
-            .DeclareRequest<DerivedRequest, string>());
-
-        var error = await ConfigurationError.From(() => sut.Mediator.Send(new DerivedRequest()));
-
-        Assert.Contains(typeof(DerivedRequest).FullName!, error.Message);
-        Assert.Equal(0, calls);
-    }
-
-    [Fact]
     public async Task Send_TypedCore_AKnownDerivedTypeDoesNotBorrowTheBaseTypeHandler()
     {
         var calls = 0;
@@ -123,8 +103,8 @@ public class DispatchKeyTests
             return Task.CompletedTask;
         }
 
-        // The derived type is known to the dispatch table and has no handlers of its own,
-        // so on every path this is a publish with no handlers.
+        // The derived type is known to the typed-core mediator and to the generated one, and has
+        // no handlers of its own, so on every path this is a publish with no handlers.
         await using var sut = MediatorUnderTest.Create(mode, registrations => registrations
             .On<BaseNotification>((_, _) => WrongHandler())
             .On<IAuditedNotification>((_, _) => WrongHandler())
@@ -136,28 +116,6 @@ public class DispatchKeyTests
         await sut.Mediator.Publish<IAuditedNotification>(new DerivedNotification());
         await sut.Mediator.Publish<INotification>(new DerivedNotification());
 
-        Assert.Equal(0, calls);
-    }
-
-    [Fact]
-    public async Task Publish_Table_ARuntimeTypeWithoutAnEntryThrows_EvenWhenTheStaticTypeHasOne()
-    {
-        var calls = 0;
-
-        await using var sut = MediatorUnderTest.Create(DispatchMode.Table, registrations => registrations
-            .On<BaseNotification>((_, _) =>
-            {
-                calls++;
-
-                return Task.CompletedTask;
-            }));
-
-        // Keyed by the static type, this notification would be handed to the base-type handler.
-        // Treated as a publish with no handlers, it would be lost without a trace.
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => sut.Mediator.Publish<BaseNotification>(new DerivedNotification()));
-
-        Assert.Contains(typeof(DerivedNotification).FullName!, error.Message);
         Assert.Equal(0, calls);
     }
 

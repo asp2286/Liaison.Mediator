@@ -28,7 +28,7 @@ public class RepeatedNextTests
         get
         {
             var data = new TheoryData<DispatchMode, int, int>();
-            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore, DispatchMode.Generated })
+            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.TypedCore, DispatchMode.Generated })
             {
                 foreach (var behaviorCount in Lengths)
                 {
