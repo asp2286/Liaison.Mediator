@@ -102,8 +102,9 @@ public class PublishOrderTests
     [MemberData(nameof(DispatchModes.All), MemberType = typeof(DispatchModes))]
     public async Task Publish_WithNoHandlers_CompletesSuccessfully(DispatchMode mode)
     {
-        // The dispatch table knows the type. A type it does not know is the missing-entry error,
-        // which is a different case and throws (pinned in DispatchKeyTests and DispatchTableTests).
+        // The typed-core mediator is told about the type, and the generated one knows it from the build.
+        // A type that such a mediator does not know is the missing-entry error, which is a different
+        // case and throws (pinned in DispatchKeyTests and GeneratedMediatorTests).
         await using var sut = MediatorUnderTest.Create(mode, registrations => registrations
             .DeclareNotification<Notified>());
 

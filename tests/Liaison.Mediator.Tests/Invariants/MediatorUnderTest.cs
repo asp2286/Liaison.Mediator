@@ -20,9 +20,6 @@ public enum DispatchMode
     /// <summary><c>AddMediator()</c>: handlers come from the container, wrappers are closed by reflection.</summary>
     Container,
 
-    /// <summary><c>AddMediator(IMediatorDispatchTable)</c>: handlers come from the container, wrappers come from table entries.</summary>
-    Table,
-
     /// <summary>
     /// <see cref="TypedDispatch"/>, the core a source-generated mediator ends in: handlers come from the
     /// container, and a <see cref="TypedCoreMediator"/> calls the core the way generated code will.
@@ -47,7 +44,6 @@ public static class DispatchModes
     {
         DispatchMode.Builder,
         DispatchMode.Container,
-        DispatchMode.Table,
         DispatchMode.TypedCore,
         DispatchMode.Generated,
     };
@@ -56,18 +52,17 @@ public static class DispatchModes
     public static TheoryData<DispatchMode> Containers { get; } = new()
     {
         DispatchMode.Container,
-        DispatchMode.Table,
         DispatchMode.TypedCore,
         DispatchMode.Generated,
     };
 
     /// <summary>Every dispatch path combined with every given value.</summary>
     public static TheoryData<DispatchMode, T> AllWith<T>(params T[] values)
-        => Combine(new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore, DispatchMode.Generated }, values);
+        => Combine(new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.TypedCore, DispatchMode.Generated }, values);
 
     /// <summary>The container paths combined with every given value.</summary>
     public static TheoryData<DispatchMode, T> ContainersWith<T>(params T[] values)
-        => Combine(new[] { DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore, DispatchMode.Generated }, values);
+        => Combine(new[] { DispatchMode.Container, DispatchMode.TypedCore, DispatchMode.Generated }, values);
 
     private static TheoryData<DispatchMode, T> Combine<T>(DispatchMode[] modes, T[] values)
     {
@@ -130,8 +125,6 @@ internal sealed class Registrations
 {
     private readonly List<Action<MediatorBuilder>> _builderSteps = new();
     private readonly List<Action<IServiceCollection>> _containerSteps = new();
-    private readonly Dictionary<Type, RequestDispatchEntry> _requestEntries = new();
-    private readonly Dictionary<Type, NotificationDispatchEntry> _notificationEntries = new();
     private readonly KnownMessages _knownMessages = new();
     private INotificationPublisher? _publisher;
 
@@ -170,28 +163,26 @@ internal sealed class Registrations
     }
 
     /// <summary>
-    /// Makes a request type known to the dispatch table and to the typed-core mediator without
-    /// registering a handler for it. The other paths have nothing to declare: the generated mediator
-    /// knows its message types from the build.
+    /// Makes a request type known to the typed-core mediator without registering a handler for it.
+    /// The other paths have nothing to declare: the generated mediator knows its message types
+    /// from the build.
     /// </summary>
     public Registrations DeclareRequest<TRequest, TResponse>()
         where TRequest : IRequest<TResponse>
     {
-        _requestEntries[typeof(TRequest)] = MediatorDispatch.ForRequest<TRequest, TResponse>();
         _knownMessages.Request<TRequest, TResponse>();
 
         return this;
     }
 
     /// <summary>
-    /// Makes a notification type known to the dispatch table and to the typed-core mediator without
-    /// registering a handler for it. The other paths have nothing to declare: the generated mediator
-    /// knows its message types from the build.
+    /// Makes a notification type known to the typed-core mediator without registering a handler for it.
+    /// The other paths have nothing to declare: the generated mediator knows its message types
+    /// from the build.
     /// </summary>
     public Registrations DeclareNotification<TNotification>()
         where TNotification : INotification
     {
-        _notificationEntries[typeof(TNotification)] = MediatorDispatch.ForNotification<TNotification>();
         _knownMessages.Notification<TNotification>();
 
         return this;
@@ -234,11 +225,7 @@ internal sealed class Registrations
             step(services);
         }
 
-        if (mode == DispatchMode.Table)
-        {
-            services.AddMediator(new MediatorDispatchTable(_requestEntries.Values, _notificationEntries.Values));
-        }
-        else if (mode == DispatchMode.TypedCore)
+        if (mode == DispatchMode.TypedCore)
         {
             TypedCoreMediator.AddTo(services, _knownMessages);
         }

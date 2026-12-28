@@ -39,7 +39,7 @@ public class SendFailureSurfaceTests
         get
         {
             var data = new TheoryData<DispatchMode, int, int>();
-            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.Table, DispatchMode.TypedCore, DispatchMode.Generated })
+            foreach (var mode in new[] { DispatchMode.Builder, DispatchMode.Container, DispatchMode.TypedCore, DispatchMode.Generated })
             {
                 foreach (var behaviorCount in PipelineLengths)
                 {
@@ -54,16 +54,14 @@ public class SendFailureSurfaceTests
         }
     }
 
-    // The table path fails in one place for a type it has no entry for, and in another for an
-    // entry without a handler. So does the typed-core path, for a type its mediator does not know
-    // and for one it knows. The other paths have nothing to declare. The generated mediator knows
-    // the request type of these tests from the build; GeneratedMediatorTests has a type it does not know.
+    // The typed-core path fails in one place for a type its mediator does not know, and in another
+    // for a type it knows that has no handler. The other paths have nothing to declare. The generated
+    // mediator knows the request type of these tests from the build; GeneratedMediatorTests has a type
+    // it does not know.
     public static TheoryData<DispatchMode, bool> RequestsWithoutAHandler => new()
     {
         { DispatchMode.Builder, false },
         { DispatchMode.Container, false },
-        { DispatchMode.Table, false },
-        { DispatchMode.Table, true },
         { DispatchMode.TypedCore, false },
         { DispatchMode.TypedCore, true },
         { DispatchMode.Generated, false },
@@ -264,13 +262,7 @@ public class SendFailureSurfaceTests
         var services = new ServiceCollection();
         register(services);
 
-        if (mode == DispatchMode.Table)
-        {
-            services.AddMediator(new MediatorDispatchTable(
-                new[] { MediatorDispatch.ForRequest<Ping, string>() },
-                Array.Empty<NotificationDispatchEntry>()));
-        }
-        else if (mode == DispatchMode.TypedCore)
+        if (mode == DispatchMode.TypedCore)
         {
             TypedCoreMediator.AddTo(services, new KnownMessages().Request<Ping, string>());
         }
