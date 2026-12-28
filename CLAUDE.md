@@ -64,6 +64,7 @@ The repository is public and MIT-licensed. Everything committed here, and everyt
 Rules for any change motivated by speed or allocations. The target benchmark harness (competitors, scenarios, runtimes), the known gaps and the research backlog are in `docs/performance.md`.
 
 - **Measure first.** No performance claim and no performance-motivated change without BenchmarkDotNet results from before and after, taken on the same machine in the same session. Report mean, allocated bytes and ratio in the PR.
+- **Numbers come from the reference machines.** The owner takes them there (`benchmarks/README.md`). A session that runs anywhere else, such as a cloud container or CI, does not measure and quotes no numbers of its own: it delivers the harness code, the exact commands and a pass showing that every row runs. A performance-motivated change waits for those numbers before it merges.
 - **Harness before optimization.** If the harness lacks the scenario or competitor a change needs, add it first, in its own PR.
 - **Compare like with like.** DI against DI, with the same handler lifetime and the same publish strategy. Builder mode against the competitor's closest equivalent, labeled as such. Never put a builder-mode number next to a competitor's DI number under one headline.
 - **Always include a direct-call baseline**: the handler invoked with no mediator at all. It shows how much overhead is left to remove.

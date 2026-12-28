@@ -9,16 +9,25 @@ namespace Liaison.Mediator.Benchmarks.Benchmarks;
 /// Send through a mediator resolved from a DI scope: scoped handler and N scoped pass-through behaviors.
 /// The direct baseline calls the handler alone, so the ratio is the full cost of mediator plus pipeline.
 /// </summary>
+/// <remarks>
+/// A generated mediator has two rows: called through its <c>IMediator</c>, and (<c>Typed</c>) through
+/// the overload of its own class for the request type. Compare interface with interface and typed with typed.
+/// </remarks>
 public class Send_DI_Pipeline : BenchmarkBase
 {
     private Liaison.Mediator.IRequestHandler<Ping, Pong>? _handler;
     private Liaison.Mediator.IMediator? _liaisonMediator;
+    private Liaison.Mediator.IMediator? _liaisonGenMediator;
+    private LiaisonGeneratedMediator? _liaisonGenTypedMediator;
     private MediatR.IMediator? _mediatRMediator;
     private global::Mediator.IMediator? _sourceGenMediator;
+    private global::Mediator.Mediator? _sourceGenTypedMediator;
     private ServiceProvider? _liaisonProvider;
+    private ServiceProvider? _liaisonGenProvider;
     private ServiceProvider? _mediatRProvider;
     private ServiceProvider? _sourceGenProvider;
     private IServiceScope? _liaisonScope;
+    private IServiceScope? _liaisonGenScope;
     private IServiceScope? _mediatRScope;
     private IServiceScope? _sourceGenScope;
     private readonly Ping _request = new(42);
@@ -42,6 +51,20 @@ public class Send_DI_Pipeline : BenchmarkBase
         _liaisonScope = _liaisonProvider.CreateScope();
         _liaisonMediator = _liaisonScope.ServiceProvider.GetRequiredService<Liaison.Mediator.IMediator>();
         _handler = _liaisonScope.ServiceProvider.GetRequiredService<Liaison.Mediator.IRequestHandler<Ping, Pong>>();
+
+        var liaisonGenServices = new ServiceCollection();
+        liaisonGenServices.AddScoped<Liaison.Mediator.IRequestHandler<Ping, Pong>, PingHandler>();
+        for (var i = 0; i < BehaviorCount; i++)
+        {
+            liaisonGenServices.AddScoped<Liaison.Mediator.IPipelineBehavior<Ping, Pong>, PingPipeline>();
+        }
+
+        Registration.AddLiaisonGenerated(liaisonGenServices);
+
+        _liaisonGenProvider = liaisonGenServices.BuildServiceProvider();
+        _liaisonGenScope = _liaisonGenProvider.CreateScope();
+        _liaisonGenMediator = _liaisonGenScope.ServiceProvider.GetRequiredService<Liaison.Mediator.IMediator>();
+        _liaisonGenTypedMediator = _liaisonGenScope.ServiceProvider.GetRequiredService<LiaisonGeneratedMediator>();
 
         var mediatRServices = new ServiceCollection();
         mediatRServices.AddScoped<MediatR.IRequestHandler<Ping, Pong>, PingHandler>();
@@ -67,6 +90,7 @@ public class Send_DI_Pipeline : BenchmarkBase
         _sourceGenProvider = sourceGenServices.BuildServiceProvider();
         _sourceGenScope = _sourceGenProvider.CreateScope();
         _sourceGenMediator = _sourceGenScope.ServiceProvider.GetRequiredService<global::Mediator.IMediator>();
+        _sourceGenTypedMediator = _sourceGenScope.ServiceProvider.GetRequiredService<global::Mediator.Mediator>();
     }
 
     [GlobalCleanup]
@@ -74,6 +98,8 @@ public class Send_DI_Pipeline : BenchmarkBase
     {
         _liaisonScope?.Dispose();
         _liaisonProvider?.Dispose();
+        _liaisonGenScope?.Dispose();
+        _liaisonGenProvider?.Dispose();
         _mediatRScope?.Dispose();
         _mediatRProvider?.Dispose();
         _sourceGenScope?.Dispose();
@@ -95,6 +121,20 @@ public class Send_DI_Pipeline : BenchmarkBase
     }
 
     [Benchmark]
+    public async Task LiaisonGen_Send()
+    {
+        var response = await _liaisonGenMediator!.Send(_request, CancellationToken).ConfigureAwait(false);
+        Consumer.Consume(response);
+    }
+
+    [Benchmark]
+    public async Task LiaisonGenTyped_Send()
+    {
+        var response = await _liaisonGenTypedMediator!.Send(_request, CancellationToken).ConfigureAwait(false);
+        Consumer.Consume(response);
+    }
+
+    [Benchmark]
     public async Task MediatR_Send()
     {
         var response = await _mediatRMediator!.Send(_request, CancellationToken).ConfigureAwait(false);
@@ -105,6 +145,13 @@ public class Send_DI_Pipeline : BenchmarkBase
     public async Task SourceGen_Send()
     {
         var response = await _sourceGenMediator!.Send(_request, CancellationToken).ConfigureAwait(false);
+        Consumer.Consume(response);
+    }
+
+    [Benchmark]
+    public async Task SourceGenTyped_Send()
+    {
+        var response = await _sourceGenTypedMediator!.Send(_request, CancellationToken).ConfigureAwait(false);
         Consumer.Consume(response);
     }
 }

@@ -17,6 +17,19 @@ internal static class Registration
     }
 
     /// <summary>
+    /// Liaison's generated mediator, scoped, with the sequential publisher.
+    /// </summary>
+    /// <remarks>
+    /// Handlers and behaviors are registered by the benchmark, exactly as for <see cref="AddLiaison"/>.
+    /// The registration adds the mediator under its own type, which has the typed overloads, and as
+    /// <c>IMediator</c>.
+    /// </remarks>
+    public static IServiceCollection AddLiaisonGenerated(IServiceCollection services)
+    {
+        return LiaisonGeneratedMediator.AddTo(services);
+    }
+
+    /// <summary>
     /// MediatR with a scoped mediator and its sequential publisher, registered by hand:
     /// its own <c>AddMediatR</c> scans assemblies and would pick up every handler in this project.
     /// </summary>
@@ -36,6 +49,8 @@ internal static class Registration
     /// <c>PingHandler</c> and one <c>PingNotificationHandler</c> itself. Scoped matches the lifetime the
     /// Liaison and MediatR DI benchmarks use. Its documentation recommends Singleton for best performance;
     /// that configuration needs a second assembly and is not measured yet (see docs/performance.md).
+    /// The registration adds the mediator under its own type, <c>Mediator.Mediator</c>, which has the
+    /// typed overloads, and as its <c>IMediator</c>.
     /// </remarks>
     public static IServiceCollection AddSourceGen(IServiceCollection services)
     {
