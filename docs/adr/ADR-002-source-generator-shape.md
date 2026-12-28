@@ -264,7 +264,8 @@ Of the points the spike did not cover, implementation settled two:
   registered closed. The generator does not see registrations, so it cannot
   write them; that would need a further attribute and can be added without a
   break. Observed with Microsoft.Extensions.DependencyInjection 10.0.0 on
-  .NET 10 and .NET 11.
+  .NET 10 and .NET 11. The Native AOT smoke consumer of the generated path
+  checks both cases on .NET 10.
 
 Still open: dozens of message types on the runtime-type path (R2), singleton
 handlers (R5), arm64 and the reference machines.

@@ -86,6 +86,7 @@ tests/Liaison.Mediator.Tests/       unit tests; Invariants/ pins the semantics a
 tests/Liaison.Mediator.Tests.NetStandard/   the same tests, run against the netstandard2.0 build
 tests/Liaison.Mediator.SourceGenerators.Tests/   generator tests: known types, diagnostics, generated text
 tests/AotSmokeTest/                 Native AOT smoke consumer (builder mode)
+tests/AotSmokeTest.Generated/       Native AOT smoke consumer (generated mediator)
 samples/                            ManualBuilderSample, DependencyInjectionSample
 benchmarks/                         BenchmarkDotNet project, README updater, results/
 docs/roadmap.md                     direction and non-goals
@@ -99,6 +100,7 @@ dotnet build Liaison.Mediator.sln -c Release
 dotnet test -c Release
 dotnet pack src/Liaison.Mediator/Liaison.Mediator.csproj -c Release
 dotnet publish tests/AotSmokeTest -c Release -r <rid>      # then run the native binary; exit code 0 = pass
+dotnet publish tests/AotSmokeTest.Generated -c Release -r <rid>      # the same, for the generated mediator
 dotnet run -c Release --project benchmarks/Liaison.Mediator.Benchmarks --framework <tfm> -- --filter "*"
 ```
 
