@@ -40,10 +40,11 @@ Hot path:
 
 Build and tests:
 
-- Warnings-as-errors is enabled only in `AotSmokeTest`, so the zero-warning rule is not enforced by CI.
+- Warnings-as-errors is enabled only in the two Native AOT smoke consumers. For the rest of the solution, the zero-warning rule is not enforced by CI.
 - The netstandard2.0 build is tested on the .NET 10 runtime only. It is not run on .NET Framework, nor on the older runtimes whose applications resolve it.
 - Generated code is written for C# 7.3, and a test compiles it under that language version. No project with an older compiler or on .NET Framework builds or runs a generated mediator.
-- CI has no Native AOT consumer of the generated path (ADR-002, step 4). Until it has one, AOT support of that path is not a claim.
+- The Native AOT smoke consumers are published for net10.0 on linux-x64 and run in the PR gate. They are not published for net11.0, for another operating system or for arm64, and the release workflow does not run them.
+- The generator is consumed as a project reference everywhere, the Native AOT smoke consumer included. It is not packed yet, so nothing tests it as a package.
 
 ## Research backlog
 

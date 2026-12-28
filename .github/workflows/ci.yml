@@ -48,3 +48,9 @@ jobs:
 
       - name: Run NativeAOT smoke test
         run: ./tests/AotSmokeTest/bin/Release/net10.0/linux-x64/publish/AotSmokeTest
+
+      - name: Publish NativeAOT smoke test of the generated mediator
+        run: dotnet publish tests/AotSmokeTest.Generated/AotSmokeTest.Generated.csproj --configuration Release --runtime linux-x64
+
+      - name: Run NativeAOT smoke test of the generated mediator
+        run: ./tests/AotSmokeTest.Generated/bin/Release/net10.0/linux-x64/publish/AotSmokeTest.Generated
