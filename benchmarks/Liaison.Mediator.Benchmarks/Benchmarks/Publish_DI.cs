@@ -9,9 +9,16 @@ namespace Liaison.Mediator.Benchmarks.Benchmarks;
 /// Publish through a mediator resolved from a DI scope: N scoped handlers, sequential publisher. Like for like.
 /// </summary>
 /// <remarks>
+/// <para>
 /// A generated mediator has two rows: called through its <c>IMediator</c>, and (<c>Typed</c>) through
 /// the overload of its own class for the notification type. Compare interface with interface and typed
 /// with typed.
+/// </para>
+/// <para>
+/// Every mediator row returns what <c>Publish</c> returned, a <c>Task</c> or the <c>ValueTask</c> of the
+/// source-generated competitor, and BenchmarkDotNet awaits it. None awaits the call in an <c>async</c>
+/// method of its own: on some rows only, that is work which the other rows do not carry.
+/// </para>
 /// </remarks>
 public class Publish_DI : BenchmarkBase
 {
@@ -148,14 +155,14 @@ public class Publish_DI : BenchmarkBase
     }
 
     [Benchmark]
-    public async Task SourceGen_Publish()
+    public ValueTask SourceGen_Publish()
     {
-        await _sourceGenMediator!.Publish(_notification, CancellationToken).ConfigureAwait(false);
+        return _sourceGenMediator!.Publish(_notification, CancellationToken);
     }
 
     [Benchmark]
-    public async Task SourceGenTyped_Publish()
+    public ValueTask SourceGenTyped_Publish()
     {
-        await _sourceGenTypedMediator!.Publish(_notification, CancellationToken).ConfigureAwait(false);
+        return _sourceGenTypedMediator!.Publish(_notification, CancellationToken);
     }
 }
