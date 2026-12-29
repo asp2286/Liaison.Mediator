@@ -36,6 +36,8 @@ The four DI classes have all seven rows; the builder classes have the first, the
 | `Scope_Send` | New DI scope, resolve the mediator, send once, dispose | Yes |
 | `Send_Builder`, `Publish_Builder` | Liaison builder mode (no DI) against MediatR with singletons in a container | No: closest equivalent only |
 
+Within a class, every mediator row has the same shape. In the Send classes and `Scope_Send`, a row is an `async` method that awaits the call and consumes the response. In the Publish classes, a row returns what `Publish` returned, a `Task` or the `ValueTask` of the source-generated competitor, and BenchmarkDotNet awaits it. Their `Direct_Publish` baseline awaits the handlers one after another in an `async` method.
+
 The builder classes were named `Send_SingleHandler` and `Publish_MultiHandler` in result files produced before the rename. The README updater puts both names in a separate "Builder mode" section.
 
 The source-generated competitor runs with `ServiceLifetime.Scoped`, matched to the other DI benchmarks. Its recommended configuration (Singleton) is not measured yet.
