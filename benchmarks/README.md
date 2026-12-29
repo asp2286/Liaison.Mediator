@@ -71,7 +71,21 @@ dotnet run --project benchmarks/tools/Benchmarks.SummaryGen -- \
 
 `--runtime` selects which runtime's rows go into the summary (`net10.0` or `net11.0`); a summary file holds one runtime. The summary records every row of a scenario: the direct-call baseline, Liaison in container or builder mode, Liaison's generated mediator, MediatR and the source-generated competitor. Its speedup and allocation reduction compare the `Liaison_` row with the `MediatR_` row.
 
-Check the `Source files` line of `latest.summary.md`: a full run has six. The tool leaves out, without a message, every report written more than 10 minutes before the newest one. `Send_DI_Pipeline` runs last, so the other five classes are missing from the summary unless its 56 cases finished within 10 minutes (a known gap in `docs/performance.md`).
+A summary holds one run: the latest. BenchmarkDotNet leaves a log next to the results folder for every run, named after the local time at which the run started (`BenchmarkRun-yyyyMMdd-HHmmss.log`, or the class name in place of `BenchmarkRun` for a run of one class). The tool reads the start of the latest run from the name of the log that was written last, takes the reports written since then, and prints the log, the reports it took and the reports it left out, with times in the time zone of the machine:
+
+```text
+Latest run: BenchmarkRun-20260310-140000.log, started 2026-03-10 14:00:00 +00:00.
+Reports of this run: 6
+  2026-03-10 14:21:00 +00:00  Liaison.Mediator.Benchmarks.Benchmarks.Publish_Builder-report.csv
+  ...
+Reports left out, written before the run started: 0
+Summary written to 'benchmarks/results/ryzen-win11'.
+```
+
+- A full run has six reports. A run of one class, made after a full run, gives a summary of that class alone: the other five reports are listed as left out.
+- The check pass above is a run too. Give it a folder of its own with `--artifacts <path>`; otherwise it replaces the reports of the measured run, and the summary is taken from it.
+- Generate the summary on the machine that ran the benchmarks, without changing its time zone in between: the time in the name of the log has no zone.
+- The tool refuses to write a summary when it finds no log next to the results folder, when the latest run wrote no report, or when the name of the log puts the start of the run after the log was last written.
 
 This writes:
 

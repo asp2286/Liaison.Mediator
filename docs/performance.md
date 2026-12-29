@@ -29,7 +29,6 @@ Harness:
 - The README tables show Liaison's container mode against MediatR only. The direct-call baseline and both generated mediators, Liaison's and the competitor's, are recorded in the result summaries but not rendered.
 - The benchmark project depends on a BenchmarkDotNet preview (0.16.0-preview.2), the first version that can target .NET 11.
 - The rows of Liaison's generated mediator and the typed rows of the competitor were added to the main harness without numbers, and have not been run on the reference machines. The generated path has reference-machine numbers from the R2 run only: one machine, Send through `IMediator` (see R2 below). Every other number for it comes from a shared cloud VM: the R1 experiment (see R1 below) and the pull request that added the generator.
-- The summary tool keeps a report file only if it was written within 10 minutes of the newest one, and does not say which files it left out. BenchmarkDotNet writes the report of a class when that class finishes, and `Send_DI_Pipeline` runs last with 56 cases: unless those finish within 10 minutes, the summary holds that class alone. Six report files with times 15 minutes apart gave a summary of one class. Until the tool is fixed, a summary is complete only if its `Source files` line says 6.
 - In `Publish_DI`, the competitor's rows await its `ValueTask` inside an `async` method, while the Liaison and MediatR rows hand their task to BenchmarkDotNet. That wrapper is work that only the competitor's rows carry. Its size has not been measured.
 
 Hot path:

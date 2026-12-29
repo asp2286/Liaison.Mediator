@@ -86,6 +86,7 @@ src/Liaison.Mediator.SourceGenerators/      source generator: implements IMediat
 tests/Liaison.Mediator.Tests/       unit tests; Invariants/ pins the semantics above, one class per invariant
 tests/Liaison.Mediator.Tests.NetStandard/   the same tests, run against the netstandard2.0 build
 tests/Liaison.Mediator.SourceGenerators.Tests/   generator tests: known types, diagnostics, generated text
+tests/Benchmarks.SummaryGen.Tests/  tests of the summary tool in benchmarks/tools
 tests/AotSmokeTest/                 Native AOT smoke consumer (builder mode)
 tests/AotSmokeTest.Generated/       Native AOT smoke consumer (generated mediator)
 samples/                            ManualBuilderSample, DependencyInjectionSample
