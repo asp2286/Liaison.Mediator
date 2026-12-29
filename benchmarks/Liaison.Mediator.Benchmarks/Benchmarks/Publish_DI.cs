@@ -120,11 +120,35 @@ public class Publish_DI : BenchmarkBase
         _sourceGenProvider?.Dispose();
     }
 
+    // The least that a sequential publish does: the handlers are called in order, and each task is looked
+    // at before the next call. While they complete synchronously no async method runs here, as none
+    // does in the benchmark method of a mediator row.
     [Benchmark(Baseline = true)]
-    public async Task Direct_Publish()
+    public Task Direct_Publish()
     {
         var handlers = _handlers!;
         for (var i = 0; i < handlers.Length; i++)
+        {
+            var task = handlers[i].Handle(_notification, CancellationToken);
+            if (!task.IsCompletedSuccessfully)
+            {
+                return AwaitRemaining(task, handlers, i + 1);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // Not reached in this harness, whose handlers complete synchronously. It keeps the baseline a
+    // sequential publish for any handler, which is what every mediator row is.
+    private async Task AwaitRemaining(
+        Task pending,
+        Liaison.Mediator.INotificationHandler<PingNotification>[] handlers,
+        int next)
+    {
+        await pending.ConfigureAwait(false);
+
+        for (var i = next; i < handlers.Length; i++)
         {
             await handlers[i].Handle(_notification, CancellationToken).ConfigureAwait(false);
         }
