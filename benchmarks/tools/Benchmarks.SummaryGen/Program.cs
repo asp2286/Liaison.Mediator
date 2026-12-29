@@ -3,7 +3,11 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-const string usage = """
+return SummaryGenTool.Run(args, Console.Out, Console.Error, TimeZoneInfo.Local);
+
+static class SummaryGenTool
+{
+    private const string Usage = """
 Benchmarks.SummaryGen
 
 Usage:
@@ -17,22 +21,32 @@ Example:
     --os "macOS" \
     --arch "arm64" \
     --runtime "net8.0"
+
+The summary holds the latest run: the reports written since the newest BenchmarkDotNet log
+next to the results directory says its run started.
 """;
 
-try
-{
-    var options = Options.Parse(args);
-    var results = BenchmarkResults.Load(options.ResultsDir, options.TargetRuntimeVersion);
-    var summary = Summary.FromResults(options, results);
-    SummaryWriter.Write(summary, options.OutDir);
-    return 0;
-}
-catch (Exception ex)
-{
-    Console.Error.WriteLine(ex.Message);
-    Console.Error.WriteLine();
-    Console.Error.WriteLine(usage);
-    return 1;
+    // The writers and the time zone are parameters so that a test can run the tool on a folder it
+    // built, under a time zone of its choice. The tool itself passes the console and the local zone.
+    public static int Run(string[] args, TextWriter output, TextWriter error, TimeZoneInfo runTimeZone)
+    {
+        try
+        {
+            var options = Options.Parse(args);
+            var results = BenchmarkResults.Load(options.ResultsDir, options.TargetRuntimeVersion, runTimeZone, output);
+            var summary = Summary.FromResults(options, results);
+            SummaryWriter.Write(summary, options.OutDir);
+            output.WriteLine($"Summary written to '{options.OutDir}'.");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            error.WriteLine(ex.Message);
+            error.WriteLine();
+            error.WriteLine(Usage);
+            return 1;
+        }
+    }
 }
 
 sealed record Options(
@@ -213,10 +227,9 @@ sealed record BenchmarkResults(
     IReadOnlyList<SourceReport> Sources,
     IReadOnlyList<BenchmarkRow> Rows)
 {
-    private static readonly TimeSpan RecentWindow = TimeSpan.FromMinutes(10);
     private const string ReportMarker = "-report";
 
-    public static BenchmarkResults Load(string resultsDir, string targetRuntimeVersion)
+    public static BenchmarkResults Load(string resultsDir, string targetRuntimeVersion, TimeZoneInfo runTimeZone, TextWriter output)
     {
         if (!Directory.Exists(resultsDir))
         {
@@ -229,26 +242,30 @@ sealed record BenchmarkResults(
             throw new InvalidOperationException($"No BenchmarkDotNet report files found under '{resultsDir}'.");
         }
 
-        var mostRecentFile = candidates
-            .OrderByDescending(fi => fi.LastWriteTimeUtc)
-            .First();
+        var run = RunLog.FindLatest(resultsDir, runTimeZone);
 
-        var runTimestampUtc = mostRecentFile.LastWriteTimeUtc;
-        var cutoffUtc = mostRecentFile.LastWriteTimeUtc - RecentWindow;
+        // A results folder keeps the reports of earlier runs: BenchmarkDotNet replaces the report of a
+        // class only when a run includes that class. A summary must not mix runs, so only the reports
+        // written since the latest run started go into it, however long that run lasted.
+        var selectedFiles = OnePerClass(candidates.Where(fi => fi.LastWriteTimeUtc >= run.StartUtc));
+        var selectedClasses = selectedFiles.Select(fi => fi.BaseName).ToHashSet(StringComparer.Ordinal);
+        var leftOutFiles = OnePerClass(candidates.Where(fi => !selectedClasses.Contains(fi.BaseName)));
 
-        var recentCandidates = candidates
-            .Where(fi => fi.LastWriteTimeUtc >= cutoffUtc)
-            .ToList();
+        var runStart = RunLog.Show(run.StartUtc, runTimeZone);
+        output.WriteLine($"Latest run: {run.FileName}, started {runStart}.");
+        output.WriteLine($"Reports of this run: {selectedFiles.Count}");
+        WriteFiles(output, selectedFiles, runTimeZone);
+        output.WriteLine($"Reports left out, written before the run started: {leftOutFiles.Count}");
+        WriteFiles(output, leftOutFiles, runTimeZone);
 
-        var selectedFiles = recentCandidates
-            .GroupBy(fi => fi.BaseName, StringComparer.Ordinal)
-            .Select(group => group
-                .OrderBy(fi => FormatPriority(fi.Format))
-                .ThenByDescending(fi => fi.LastWriteTimeUtc)
-                .ThenBy(fi => fi.FileName, StringComparer.Ordinal)
-                .First())
-            .OrderBy(fi => fi.FileName, StringComparer.Ordinal)
-            .ToList();
+        if (selectedFiles.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"No report file under '{resultsDir}' was written since the latest run started ('{run.FileName}', {runStart}). " +
+                "That run wrote no report: it failed or was stopped. Run the benchmarks again, or delete that log to summarize the run before it.");
+        }
+
+        var runTimestampUtc = selectedFiles.Max(fi => fi.LastWriteTimeUtc);
 
         var rows = new List<BenchmarkRow>();
         foreach (var file in selectedFiles)
@@ -274,6 +291,25 @@ sealed record BenchmarkResults(
             .ToList();
 
         return new BenchmarkResults(runTimestampUtc, sources, rows);
+    }
+
+    private static List<ReportFile> OnePerClass(IEnumerable<ReportFile> files)
+        => files
+            .GroupBy(fi => fi.BaseName, StringComparer.Ordinal)
+            .Select(group => group
+                .OrderBy(fi => FormatPriority(fi.Format))
+                .ThenByDescending(fi => fi.LastWriteTimeUtc)
+                .ThenBy(fi => fi.FileName, StringComparer.Ordinal)
+                .First())
+            .OrderBy(fi => fi.FileName, StringComparer.Ordinal)
+            .ToList();
+
+    private static void WriteFiles(TextWriter output, List<ReportFile> files, TimeZoneInfo runTimeZone)
+    {
+        foreach (var file in files)
+        {
+            output.WriteLine($"  {RunLog.Show(file.LastWriteTimeUtc, runTimeZone)}  {file.FileName}");
+        }
     }
 
     private static int FormatPriority(ResultsFormat format)
@@ -328,6 +364,77 @@ sealed record BenchmarkResults(
             var lastWriteTimeUtc = new DateTimeOffset(File.GetLastWriteTimeUtc(fullPath), TimeSpan.Zero);
             return new ReportFile(fullPath, fileName, baseName, format, lastWriteTimeUtc);
         }
+    }
+}
+
+// The log that BenchmarkDotNet writes for one run, next to the results folder.
+sealed record RunLog(string FileName, DateTimeOffset StartUtc)
+{
+    // BenchmarkDotNet names the log "<title>-yyyyMMdd-HHmmss.log" after the local time at which the run
+    // started. The title is the benchmark class, or "BenchmarkRun" for a run of several classes.
+    // Observed with BenchmarkDotNet 0.16.0-preview.2.
+    private static readonly Regex StartInName = new(@"-(?<start>\d{8}-\d{6})\.log$", RegexOptions.CultureInvariant);
+
+    public static RunLog FindLatest(string resultsDir, TimeZoneInfo runTimeZone)
+    {
+        var artifactsDir = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(resultsDir)))
+            ?? throw new InvalidOperationException($"Results directory '{resultsDir}' has no parent directory that could hold the log of a run.");
+
+        // The latest run is the one whose log was written last. Last-write times are absolute, so
+        // this choice does not depend on a time zone, unlike the times in the names.
+        var latest = Directory.EnumerateFiles(artifactsDir, "*.log", SearchOption.TopDirectoryOnly)
+            .Select(path => (Path: path, LocalStart: StartFromName(Path.GetFileName(path))))
+            .Where(log => log.LocalStart is not null)
+            .Select(log => (
+                log.Path,
+                LocalStart: log.LocalStart!.Value,
+                LastWriteUtc: new DateTimeOffset(File.GetLastWriteTimeUtc(log.Path), TimeSpan.Zero)))
+            .OrderByDescending(log => log.LastWriteUtc)
+            .ThenByDescending(log => log.LocalStart)
+            .ThenBy(log => log.Path, StringComparer.Ordinal)
+            .FirstOrDefault();
+
+        if (latest.Path is null)
+        {
+            throw new InvalidOperationException(
+                $"No BenchmarkDotNet log found in '{artifactsDir}'. A run leaves '<title>-yyyyMMdd-HHmmss.log' next to its results folder, " +
+                "and the time in that name is how this tool tells the reports of the latest run from older ones. " +
+                "Pass the 'results' folder of a BenchmarkDotNet artifacts folder as --resultsDir, or run the benchmarks again.");
+        }
+
+        var fileName = Path.GetFileName(latest.Path);
+
+        // The name carries a local time without its zone. Read in another zone than the one the run was
+        // taken in, it moves the start by hours, and the summary would silently gain or lose reports.
+        // A log cannot have been written before its run started, so a start after the last write gives
+        // such a reading away. The opposite shift does not show, and neither does a start in the hour
+        // that is repeated when daylight saving time ends, which is read as the later of the two.
+        var startUtc = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(latest.LocalStart, runTimeZone), TimeSpan.Zero);
+        if (startUtc > latest.LastWriteUtc)
+        {
+            throw new InvalidOperationException(
+                $"The log '{fileName}' does not fit the clock of this machine: its name puts the start of the run at " +
+                $"{Show(startUtc, runTimeZone)}, which in the time zone '{runTimeZone.Id}' is after the log was last written " +
+                $"({Show(latest.LastWriteUtc, runTimeZone)}). The time in the name is the local time of the machine that ran " +
+                "the benchmarks. Generate the summary on that machine, in the same time zone.");
+        }
+
+        return new RunLog(fileName, startUtc);
+    }
+
+    // Every time the tool prints is in the zone the name of the log is read in, so that the times of
+    // the reports can be held against that name. It carries its offset: in the hour that the end of
+    // daylight saving time repeats, the time of day alone does not say which of two instants came first.
+    public static string Show(DateTimeOffset instant, TimeZoneInfo runTimeZone)
+        => TimeZoneInfo.ConvertTime(instant, runTimeZone).ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture);
+
+    private static DateTime? StartFromName(string fileName)
+    {
+        var match = StartInName.Match(fileName);
+        return match.Success &&
+               DateTime.TryParseExact(match.Groups["start"].Value, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var localStart)
+            ? localStart
+            : null;
     }
 }
 
