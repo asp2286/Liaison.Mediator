@@ -233,10 +233,13 @@ here so that the decision and what followed from it stay in one place.
   `LIAISONGEN004`). An include that cannot name a message type is a build
   error (`LIAISONGEN005`).
 - **Runtime-type path.** One type test per message type, in the order of the
-  fully qualified type names: the form the spike measured. The choice between
-  it and a frozen lookup still waits for R2, which needs a benchmark scenario
-  with many message types. The form is private to generated code, so changing
-  it later breaks nothing.
+  fully qualified type names: the form the spike measured. R2 has since
+  compared it with a frozen lookup, on a mediator that knows 64 request types
+  and on one reference machine. The type tests are the cheaper form up to
+  position 31, and at the last position the lookup is ahead on one of the two
+  runtimes. The type tests stay. More than 64 request types have not been
+  measured. The record is in `docs/performance.md`, under R2. The form is
+  private to generated code, so changing it later breaks nothing.
 - **Packaging.** The generator gets its own package, which depends on exactly
   the library version it was built with. A project that only updates the
   library then gets no generator it did not ask for. The release workflow does
@@ -267,8 +270,9 @@ Of the points the spike did not cover, implementation settled two:
   .NET 10 and .NET 11. The Native AOT smoke consumer of the generated path
   checks both cases on .NET 10.
 
-Still open: dozens of message types on the runtime-type path (R2), singleton
-handlers (R5), arm64 and the reference machines.
+Still open: more than 64 message types on the runtime-type path (R2),
+singleton handlers (R5), arm64, and the reference machines for the numbers of
+the spike.
 
 ## Consequences
 

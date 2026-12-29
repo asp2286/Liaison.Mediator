@@ -28,7 +28,7 @@ Harness:
 - The published `Send_DI_Pipeline` rows also predate the fix that binds a behavior's `next` to its position. They show the old runner, whose allocation did not grow with the number of behaviors.
 - The README tables show Liaison's container mode against MediatR only. The direct-call baseline and both generated mediators, Liaison's and the competitor's, are recorded in the result summaries but not rendered.
 - The benchmark project depends on a BenchmarkDotNet preview (0.16.0-preview.2), the first version that can target .NET 11.
-- The rows of Liaison's generated mediator, the typed rows of the competitor and the R2 project were added without numbers. Until they are run on the reference machines, every number for the generated path comes from a shared cloud VM: the R1 experiment (see R1 below) and the pull request that added the generator.
+- The rows of Liaison's generated mediator and the typed rows of the competitor were added to the main harness without numbers, and have not been run on the reference machines. The generated path has reference-machine numbers from the R2 run only: one machine, Send through `IMediator` (see R2 below). Every other number for it comes from a shared cloud VM: the R1 experiment (see R1 below) and the pull request that added the generator.
 - The summary tool keeps a report file only if it was written within 10 minutes of the newest one, and does not say which files it left out. BenchmarkDotNet writes the report of a class when that class finishes, and `Send_DI_Pipeline` runs last with 56 cases: unless those finish within 10 minutes, the summary holds that class alone. Six report files with times 15 minutes apart gave a summary of one class. Until the tool is fixed, a summary is complete only if its `Source files` line says 6.
 - In `Publish_DI`, the competitor's rows await its `ValueTask` inside an `async` method, while the Liaison and MediatR rows hand their task to BenchmarkDotNet. That wrapper is work that only the competitor's rows carry. Its size has not been measured.
 
@@ -73,9 +73,23 @@ The core has since moved into the library (`TypedDispatch`), and the layout that
 
 Static generic caches (`Cache<T>.Value`) versus `Dictionary<Type, …>` versus `FrozenDictionary`. A static generic cache is keyed by the static type, so it is valid only together with the runtime-type check required by the dispatch-key invariant.
 
-The runtime-type path of the generated mediator (ADR-002) needs this answer: one type test per message type, or a frozen lookup, depending on the number of types. With two request types the R1 spike could not tell the two apart. Until it is answered, the generator emits one type test per message type.
+The runtime-type path of the generated mediator (ADR-002) needed this answer: one type test per message type, or a frozen lookup, depending on the number of types. With two request types the R1 spike could not tell the two apart.
 
-The benchmark for it is `benchmarks/Liaison.Mediator.Benchmarks.R2`: Send through `IMediator` on a generated mediator that knows 64 request types, at five positions among them, next to the same mediator written by hand with a frozen lookup. It has not been run on a reference machine yet. Its README says how to run it, how to read the result and what the rows leave out.
+The benchmark for it is `benchmarks/Liaison.Mediator.Benchmarks.R2`: Send through `IMediator` on a generated mediator that knows 64 request types, at five positions among them, next to the same mediator written by hand with a frozen lookup. Its README says how to run it, how to read the result and what the rows leave out, and holds the table of the run.
+
+Answered for up to 64 request types: **the type tests stay**, as the only form the generator emits. One run, in December 2026, on one reference machine (Ryzen 9 7940HS, Windows 11), on .NET 10 and .NET 11 under the JIT. These are microbenchmark numbers.
+
+- Neither form allocates.
+- The first 16 type tests cost nothing that the run can show: 34.8 to 35.9 ns at positions 0, 7 and 15, against 38.9 to 41.4 ns for the lookup at any position.
+- Up to position 31 the type tests are ahead in every pair of stable rows, by 2.0 to 6.4 ns. A lookup emitted for every mediator would therefore cost each of them 3.6 to 6.4 ns at its first positions.
+- At position 63 the lookup is ahead by 4.2 ns on .NET 10 and level on .NET 11. Averaged over all 64 positions, with straight lines between the measured ones, the type tests are still 1 to 3 ns ahead on both runtimes. So no number of request types within 64 is one from which the lookup gains.
+- Three of the 30 rows were unstable and are left out of these figures, among them the type tests at position 0 on .NET 10. Rows that do the same work differ by up to 1.9 ns from position to position, so a difference of 1 to 2 ns between two rows is not established by the run.
+
+Still open:
+
+- **More than 64 request types.** Between positions 15 and 63 a type test costs 0.06 to 0.2 ns, so past 64 types the lookup can be expected to win, first at the last positions. Nothing was measured there. The case that would show it is an application with a few hundred request types that sends them through `IMediator`, not through the typed overloads.
+- **What the benchmark leaves out**: requests of many types in turn, Publish, Native AOT and arm64.
+- **Container mode.** The lookup on its generic entry points, the first paragraph above, is not what this benchmark measures.
 
 ### R3. `ValueTask` surface
 
