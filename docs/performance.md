@@ -26,7 +26,7 @@ Harness:
 - No cold-start or Native AOT scenarios.
 - Published numbers (README, `benchmarks/results/`) predate the current harness: net8.0, MediatR only, no direct-call baseline, no per-scope scenario, no generated mediator. They need a rerun on the reference machines.
 - The published `Send_DI_Pipeline` rows also predate the fix that binds a behavior's `next` to its position. They show the old runner, whose allocation did not grow with the number of behaviors.
-- The README tables show Liaison's container mode against MediatR only. The direct-call baseline and both generated mediators, Liaison's and the competitor's, are recorded in the result summaries but not rendered.
+- The result summaries record neither the versions of the competitors nor the commit that was measured. The root README therefore names no version next to its numbers: it points to `benchmarks/README.md`, which names the versions that the harness pins now.
 - The benchmark project depends on a BenchmarkDotNet preview (0.16.0-preview.2), the first version that can target .NET 11.
 - The rows of Liaison's generated mediator and the typed rows of the competitor were added to the main harness without numbers, and have not been run on the reference machines. The generated path has reference-machine numbers from the R2 run only: one machine, Send through `IMediator` (see R2 below). Every other number for it comes from a shared cloud VM: the R1 experiment (see R1 below) and the pull request that added the generator.
 

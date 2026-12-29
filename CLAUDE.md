@@ -87,6 +87,7 @@ tests/Liaison.Mediator.Tests/       unit tests; Invariants/ pins the semantics a
 tests/Liaison.Mediator.Tests.NetStandard/   the same tests, run against the netstandard2.0 build
 tests/Liaison.Mediator.SourceGenerators.Tests/   generator tests: known types, diagnostics, generated text
 tests/Benchmarks.SummaryGen.Tests/  tests of the summary tool in benchmarks/tools
+tests/Benchmarks.ReadmeUpdater.Tests/   tests of the README updater in benchmarks/tools; one holds the root README to the tool's output
 tests/AotSmokeTest/                 Native AOT smoke consumer (builder mode)
 tests/AotSmokeTest.Generated/       Native AOT smoke consumer (generated mediator)
 samples/                            ManualBuilderSample, DependencyInjectionSample
