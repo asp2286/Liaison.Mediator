@@ -36,7 +36,9 @@ The four DI classes have all seven rows; the builder classes have the first, the
 | `Scope_Send` | New DI scope, resolve the mediator, send once, dispose | Yes |
 | `Send_Builder`, `Publish_Builder` | Liaison builder mode (no DI) against MediatR with singletons in a container | No: closest equivalent only |
 
-Within a class, every mediator row has the same shape. In the Send classes and `Scope_Send`, a row is an `async` method that awaits the call and consumes the response. In the Publish classes, a row returns what `Publish` returned, a `Task` or the `ValueTask` of the source-generated competitor, and BenchmarkDotNet awaits it. Their `Direct_Publish` baseline awaits the handlers one after another in an `async` method.
+Within a class, every row has the same shape, the baseline included. In the Send classes and `Scope_Send`, a row is an `async` method that awaits the call and consumes the response. In the Publish classes, a row returns what `Publish` returned, a `Task` or the `ValueTask` of the source-generated competitor, and BenchmarkDotNet awaits it. Their `Direct_Publish` baseline is a sequential publish with nothing around it: it calls the handlers in order, looks at each task before the next call, and returns a completed task. It turns to an `async` method only from a handler that did not complete synchronously, and the handlers of this harness always do.
+
+So the two kinds of class give two kinds of ratio. In a Send class the `async` method of the row is in the baseline as well as in the mediator's row, which brings the ratio closer to 1. In a Publish class neither has one. Compare ratios within one kind of class only.
 
 The builder classes were named `Send_SingleHandler` and `Publish_MultiHandler` in result files produced before the rename. The README updater puts both names in a separate "Builder mode" section.
 
