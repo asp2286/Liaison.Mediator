@@ -5,5 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The tool's types are internal; its tests run it through the method behind its entry point. -->
+    <InternalsVisibleTo Include="Benchmarks.ReadmeUpdater.Tests" />
+  </ItemGroup>
 </Project>
 

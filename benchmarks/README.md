@@ -108,7 +108,11 @@ dotnet run --project benchmarks/tools/Benchmarks.ReadmeUpdater -- \
   --rpi "benchmarks/results/rpi5-linux/latest.summary.json"
 ```
 
-If `--apple` or `--rpi` points to a missing file, those table columns show `N/A`.
+Each machine is rendered from its own summary alone, under a line that names the machine, its runtime and the date of its run. The summaries of two machines can come from different runs, so no table mixes them. The first machine (`--ryzen`) is unfolded and the others are folded under their lines. If `--apple` or `--rpi` points to a missing file, that machine is left out.
+
+A machine has a pair of tables, mean time in nanoseconds and allocated bytes, for each way of calling a mediator: the calls through an `IMediator` interface (Liaison, MediatR, Liaison's generated mediator, martinothamar/Mediator), and the typed calls of the two generated mediators. The two ways are kept apart because a typed call compares only with the other typed call, and because one table with every row is wider than a README page on GitHub. Every table starts with the direct call. A column for which the summary has no measurement at all is left out, as with a summary written before the row existed, and so is a pair of tables that would hold no mediator; a single missing measurement shows as `N/A`. The builder classes get the same tables under a "Builder mode" heading of their own.
+
+A test in `tests/Benchmarks.ReadmeUpdater.Tests` fails when the root `README.md` is not what this command writes from the committed summaries. Commit a summary and the regenerated `README.md` together.
 
 ## Commit policy
 

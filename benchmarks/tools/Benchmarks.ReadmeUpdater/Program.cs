@@ -1,8 +1,13 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 
-const string usage = """
+return ReadmeUpdaterTool.Run(args, Console.Error);
+
+static class ReadmeUpdaterTool
+{
+    private const string Usage = """
 Benchmarks.ReadmeUpdater
 
 Rewrites the README benchmarks block from committed summary JSON files.
@@ -22,41 +27,55 @@ Example:
     --rpi "benchmarks/results/rpi5-linux/latest.summary.json"
 """;
 
-var utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
-try
-{
-    var options = Options.Parse(args);
-
-    var ryzen = SummaryLoader.LoadRequired(options.RyzenPath);
-    var apple = SummaryLoader.LoadOptional(options.ApplePath, "--apple");
-    var rpi = SummaryLoader.LoadOptional(options.RpiPath, "--rpi");
-
-    var readmeText = File.ReadAllText(options.ReadmePath);
-    var newline = Newline.Detect(readmeText);
-
-    var markdown = BenchmarksMarkdown.Generate(ryzen, apple, rpi, newline);
-
-    var updatedReadme = ReadmeRewriter.ReplaceBetweenMarkers(
-        readmeText,
-        ReadmeRewriter.BeginMarker,
-        ReadmeRewriter.EndMarker,
-        markdown,
-        newline);
-
-    if (!string.Equals(readmeText, updatedReadme, StringComparison.Ordinal))
+    // The writer is a parameter so that a test can run the tool and read what it reported.
+    public static int Run(string[] args, TextWriter error)
     {
-        File.WriteAllText(options.ReadmePath, updatedReadme, utf8NoBom);
+        try
+        {
+            var options = Options.Parse(args);
+
+            var machines = new List<Summary> { SummaryLoader.LoadRequired(options.RyzenPath) };
+            AddOptional(machines, options.ApplePath, "--apple", error);
+            AddOptional(machines, options.RpiPath, "--rpi", error);
+
+            var readmeText = File.ReadAllText(options.ReadmePath);
+            var newline = Newline.Detect(readmeText);
+
+            var markdown = BenchmarksMarkdown.Generate(machines, newline);
+
+            var updatedReadme = ReadmeRewriter.ReplaceBetweenMarkers(
+                readmeText,
+                ReadmeRewriter.BeginMarker,
+                ReadmeRewriter.EndMarker,
+                markdown,
+                newline);
+
+            if (!string.Equals(readmeText, updatedReadme, StringComparison.Ordinal))
+            {
+                File.WriteAllText(options.ReadmePath, updatedReadme, Utf8NoBom);
+            }
+
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            error.WriteLine(ex.Message);
+            error.WriteLine();
+            error.WriteLine(Usage);
+            return 1;
+        }
     }
 
-    return 0;
-}
-catch (Exception ex)
-{
-    Console.Error.WriteLine(ex.Message);
-    Console.Error.WriteLine();
-    Console.Error.WriteLine(usage);
-    return 1;
+    private static void AddOptional(List<Summary> machines, string? path, string optionName, TextWriter error)
+    {
+        var summary = SummaryLoader.LoadOptional(path, optionName, error);
+        if (summary is not null)
+        {
+            machines.Add(summary);
+        }
+    }
 }
 
 sealed record Options(
@@ -142,7 +161,7 @@ static class SummaryLoader
         return Load(path);
     }
 
-    public static Summary? LoadOptional(string? path, string optionName)
+    public static Summary? LoadOptional(string? path, string optionName, TextWriter error)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
@@ -151,7 +170,7 @@ static class SummaryLoader
 
         if (!File.Exists(path))
         {
-            Console.Error.WriteLine($"Warning: {optionName} file not found: '{path}'. Using N/A.");
+            error.WriteLine($"Warning: {optionName} file not found: '{path}'. That machine is left out.");
             return null;
         }
 
@@ -172,6 +191,13 @@ static class SummaryLoader
             throw new InvalidOperationException($"Unsupported schema version in '{path}': {summary.SchemaVersion}.");
         }
 
+        if (summary.Machine is null || summary.Source is null || summary.Scenarios is null ||
+            summary.Scenarios.Any(scenario => string.IsNullOrEmpty(scenario?.Label)))
+        {
+            throw new InvalidOperationException(
+                $"Incomplete summary JSON: '{path}'. It needs Machine, Source and Scenarios, and a Label on every scenario.");
+        }
+
         return summary;
     }
 }
@@ -189,55 +215,217 @@ sealed record SourceInfo(DateTimeOffset RunTimestampUtc, IReadOnlyList<SourceRep
 
 sealed record SourceReport(string Format, string FileName);
 
+// One measurement per row of the benchmark harness. A summary written before a row existed has none for it.
 sealed record ScenarioSummary(
     string Label,
+    MeasurementSummary? Direct,
     MeasurementSummary? Liaison,
     MeasurementSummary? MediatR,
-    double? Speedup,
-    double? AllocReductionPct);
+    MeasurementSummary? LiaisonGen,
+    MeasurementSummary? SourceGen,
+    MeasurementSummary? LiaisonGenTyped,
+    MeasurementSummary? SourceGenTyped);
 
 sealed record MeasurementSummary(double MeanNs, long AllocatedBytes);
 
 static class BenchmarksMarkdown
 {
-    public static string Generate(Summary ryzen, Summary? apple, Summary? rpi, string newline)
-    {
-        var ryzenByLabel = ryzen.Scenarios.ToDictionary(s => s.Label, StringComparer.Ordinal);
-        var appleByLabel = apple?.Scenarios.ToDictionary(s => s.Label, StringComparer.Ordinal);
-        var rpiByLabel = rpi?.Scenarios.ToDictionary(s => s.Label, StringComparer.Ordinal);
+    // Legend is the line that explains the column under the introduction, for a column that needs one.
+    private sealed record Column(string Title, Func<ScenarioSummary, MeasurementSummary?> Measurement, string? Legend = null);
 
-        var orderedLabels = ScenarioOrdering.Order(ryzen.Scenarios.Select(s => s.Label));
-        var diLabels = orderedLabels.Where(label => !IsBuilderMode(label)).ToList();
-        var builderLabels = orderedLabels.Where(IsBuilderMode).ToList();
+    // One way of calling a mediator. A table holds one of them, so that every number in it compares
+    // with every other: a call through the overload of a generated class is not a call through an interface.
+    private sealed record CallStyle(string Caption, Column[] Mediators, string? Legend = null);
+
+    private static readonly Column DirectCall = new(
+        "Direct call",
+        scenario => scenario.Direct,
+        "- **Direct call**: the handlers called with no mediator and no behaviors, the floor under every other column.");
+
+    // One table with every column would also be wider than a README page on GitHub, and scroll
+    // sideways there. The column titles are short for the same reason.
+    private static readonly CallStyle[] CallStyles =
+    {
+        new(
+            "Calls through `IMediator`",
+            new Column[]
+            {
+                new("Liaison", scenario => scenario.Liaison, "- **Liaison**: the mediator that `AddMediator()` registers."),
+                new("MediatR", scenario => scenario.MediatR),
+                new("Liaison generated", scenario => scenario.LiaisonGen, "- **Liaison generated**: the mediator that Liaison's source generator emits."),
+                new("Mediator (martinothamar)", scenario => scenario.SourceGen, "- **Mediator (martinothamar)**: martinothamar/Mediator, a source-generated mediator."),
+            }),
+        new(
+            "Typed calls",
+            new Column[]
+            {
+                new("Liaison generated", scenario => scenario.LiaisonGenTyped),
+                new("Mediator (martinothamar)", scenario => scenario.SourceGenTyped),
+            },
+            "- **Typed calls**: the two generated mediators again, each called through the overload that its class has for the message type, not through its `IMediator` interface."),
+    };
+
+    // A machine is rendered from its own summary alone, under a line that names its runtime and the
+    // date of its run: the summaries of two machines can come from different runs of different
+    // harness versions.
+    public static string Generate(IReadOnlyList<Summary> machines, string newline)
+    {
+        var diMachines = MachinesOf(machines, builderMode: false);
+        var builderMachines = MachinesOf(machines, builderMode: true);
 
         var sb = new StringBuilder();
 
         sb.AppendLine("## Benchmarks");
         sb.AppendLine();
-        sb.AppendLine($"Primary baseline: {ryzen.Machine.Os} / {ryzen.Machine.Name}.");
+        sb.AppendLine("These are microbenchmarks. The handlers complete synchronously and do no work, so a number here is the cost of the dispatch around a handler, not the speed of an application. Liaison is built from the source of this repository as it was at the time of a run, not from a released package. What each scenario measures, which versions of the other libraries the harness pins and how to run it are in [benchmarks/README.md](benchmarks/README.md).");
         sb.AppendLine();
-        sb.AppendLine("Both mediators are resolved from a DI scope, with the same handler lifetime and a sequential publisher.");
-        sb.AppendLine();
-        AppendPrimaryTable(sb, diLabels, ryzenByLabel, ryzen.Machine.Runtime);
+        sb.AppendLine("All mediators are resolved from a DI scope, with the same handler lifetime and a sequential publisher. Run dates are in UTC.");
+        AppendLegend(sb, diMachines);
+        AppendMachines(sb, diMachines);
 
-        sb.AppendLine();
-        sb.AppendLine("## Cross-platform sanity check");
-        sb.AppendLine();
-        AppendCrossPlatformTable(sb, diLabels, ryzenByLabel, appleByLabel, rpiByLabel);
-
-        if (builderLabels.Count > 0)
+        // Builder-mode numbers never share a headline with the DI numbers above: the two are not like for like.
+        if (builderMachines.Count > 0)
         {
             sb.AppendLine();
             sb.AppendLine("## Builder mode");
             sb.AppendLine();
             sb.AppendLine("Not a like-for-like comparison. Liaison runs in builder mode, without a DI container. MediatR has no such mode, so it runs in its closest equivalent: the mediator and its handlers held as singletons in a container. Do not read these rows next to the DI rows above.");
-            sb.AppendLine();
-            AppendPrimaryTable(sb, builderLabels, ryzenByLabel, ryzen.Machine.Runtime);
-            sb.AppendLine();
-            AppendCrossPlatformTable(sb, builderLabels, ryzenByLabel, appleByLabel, rpiByLabel);
+            AppendMachines(sb, builderMachines);
         }
 
         return sb.ToString().ReplaceLineEndings(newline);
+    }
+
+    // A machine whose summary has nothing to show for the mode is not in that section.
+    private static List<MachineTables> MachinesOf(IReadOnlyList<Summary> machines, bool builderMode)
+        => machines
+            .Select(machine => MachineTables.Of(machine, builderMode))
+            .Where(machine => machine.Tables.Count > 0)
+            .ToList();
+
+    private static void AppendLegend(StringBuilder sb, IReadOnlyList<MachineTables> machines)
+    {
+        var tables = machines.SelectMany(machine => machine.Tables).ToList();
+
+        var lines = new List<string?>();
+        lines.Add(tables.Any(table => table.Columns.Contains(DirectCall)) ? DirectCall.Legend : null);
+        foreach (var style in CallStyles)
+        {
+            lines.AddRange(style.Mediators
+                .Where(column => tables.Any(table => table.Columns.Contains(column)))
+                .Select(column => column.Legend));
+            lines.Add(tables.Any(table => table.Style == style) ? style.Legend : null);
+        }
+
+        var shown = lines.Where(line => line is not null).ToList();
+        if (shown.Count == 0)
+        {
+            return;
+        }
+
+        sb.AppendLine();
+        foreach (var line in shown)
+        {
+            sb.AppendLine(line);
+        }
+    }
+
+    // Every machine has the same block. The first one is unfolded; the others are folded, each under
+    // the line that names it, so that three machines do not make the page three times as long.
+    private static void AppendMachines(StringBuilder sb, IReadOnlyList<MachineTables> machines)
+    {
+        for (var i = 0; i < machines.Count; i++)
+        {
+            var info = machines[i].Summary.Machine;
+            var runDate = machines[i].Summary.Source.RunTimestampUtc.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+            sb.AppendLine();
+            sb.AppendLine(i == 0 ? "<details open>" : "<details>");
+            sb.AppendLine($"<summary><b>{WebUtility.HtmlEncode($"{info.Name}: {info.Os}, {info.Arch}, {info.Runtime}, run of {runDate}")}</b></summary>");
+
+            foreach (var table in machines[i].Tables)
+            {
+                sb.AppendLine();
+                sb.AppendLine($"{table.Style.Caption}, mean time in nanoseconds:");
+                sb.AppendLine();
+                AppendTable(sb, machines[i].Scenarios, table.Columns, measurement => Formatting.FormatNanoseconds(measurement.MeanNs));
+                sb.AppendLine();
+                sb.AppendLine($"{table.Style.Caption}, allocated bytes:");
+                sb.AppendLine();
+                AppendTable(sb, machines[i].Scenarios, table.Columns, measurement => Formatting.FormatBytes(measurement.AllocatedBytes));
+            }
+
+            sb.AppendLine();
+            sb.AppendLine("</details>");
+        }
+    }
+
+    private static void AppendTable(
+        StringBuilder sb,
+        IReadOnlyList<ScenarioSummary> scenarios,
+        IReadOnlyList<Column> columns,
+        Func<MeasurementSummary, string> format)
+    {
+        sb.Append("| Scenario |");
+        foreach (var column in columns)
+        {
+            sb.Append($" {column.Title} |");
+        }
+
+        sb.AppendLine();
+
+        sb.Append("| --- |");
+        foreach (var _ in columns)
+        {
+            sb.Append(" ---: |");
+        }
+
+        sb.AppendLine();
+
+        foreach (var scenario in scenarios)
+        {
+            sb.Append($"| {Formatting.EscapeTable(scenario.Label)} |");
+            foreach (var column in columns)
+            {
+                var measurement = column.Measurement(scenario);
+                sb.Append($" {(measurement is null ? "N/A" : format(measurement))} |");
+            }
+
+            sb.AppendLine();
+        }
+    }
+
+    // The columns of one call style that hold a measurement for at least one scenario of a machine.
+    private sealed record StyleTable(CallStyle Style, IReadOnlyList<Column> Columns);
+
+    // The scenarios of one machine in one mode, and its tables. A column without any measurement is
+    // left out, and a call style without any mediator column has no table: the direct call alone
+    // compares with nothing. A single missing measurement shows as N/A.
+    private sealed record MachineTables(Summary Summary, IReadOnlyList<ScenarioSummary> Scenarios, IReadOnlyList<StyleTable> Tables)
+    {
+        public static MachineTables Of(Summary summary, bool builderMode)
+        {
+            var byLabel = summary.Scenarios.ToDictionary(scenario => scenario.Label, StringComparer.Ordinal);
+
+            var scenarios = ScenarioOrdering.Order(byLabel.Keys)
+                .Where(label => IsBuilderMode(label) == builderMode)
+                .Select(label => byLabel[label])
+                .ToList();
+
+            bool Measured(Column column) => scenarios.Any(scenario => column.Measurement(scenario) is not null);
+
+            var tables = new List<StyleTable>();
+            foreach (var style in CallStyles)
+            {
+                var mediators = style.Mediators.Where(Measured).ToList();
+                if (mediators.Count > 0)
+                {
+                    tables.Add(new StyleTable(style, Measured(DirectCall) ? mediators.Prepend(DirectCall).ToList() : mediators));
+                }
+            }
+
+            return new MachineTables(summary, scenarios, tables);
+        }
     }
 
     // Builder-mode benchmark classes. Send_SingleHandler and Publish_MultiHandler are the names
@@ -248,61 +436,6 @@ static class BenchmarksMarkdown
         var benchmarkType = separator < 0 ? label : label[..separator];
         return benchmarkType.EndsWith("_Builder", StringComparison.Ordinal)
             || benchmarkType is "Send_SingleHandler" or "Publish_MultiHandler";
-    }
-
-    private static void AppendPrimaryTable(
-        StringBuilder sb,
-        IReadOnlyList<string> labels,
-        IReadOnlyDictionary<string, ScenarioSummary> ryzenByLabel,
-        string runtime)
-    {
-        sb.AppendLine("| Scenario | Runtime | MediatR Mean | Liaison Mean | Speedup | MediatR Alloc (B/op) | Liaison Alloc (B/op) | Alloc Reduction |");
-        sb.AppendLine("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |");
-
-        foreach (var label in labels)
-        {
-            ryzenByLabel.TryGetValue(label, out var scenario);
-
-            var mediatRMean = scenario?.MediatR is null ? "N/A" : Formatting.FormatTime(scenario.MediatR.MeanNs);
-            var liaisonMean = scenario?.Liaison is null ? "N/A" : Formatting.FormatTime(scenario.Liaison.MeanNs);
-            var speedup = Formatting.FormatSpeedup(scenario?.Speedup);
-
-            var mediatRAlloc = scenario?.MediatR is null ? "N/A" : Formatting.FormatBytes(scenario.MediatR.AllocatedBytes);
-            var liaisonAlloc = scenario?.Liaison is null ? "N/A" : Formatting.FormatBytes(scenario.Liaison.AllocatedBytes);
-            var allocReduction = Formatting.FormatAllocReduction(scenario?.AllocReductionPct);
-
-            sb.AppendLine($"| {Formatting.EscapeTable(label)} | {runtime} | {mediatRMean} | {liaisonMean} | {speedup} | {mediatRAlloc} | {liaisonAlloc} | {allocReduction} |");
-        }
-    }
-
-    private static void AppendCrossPlatformTable(
-        StringBuilder sb,
-        IReadOnlyList<string> labels,
-        IReadOnlyDictionary<string, ScenarioSummary> ryzenByLabel,
-        IReadOnlyDictionary<string, ScenarioSummary>? appleByLabel,
-        IReadOnlyDictionary<string, ScenarioSummary>? rpiByLabel)
-    {
-        sb.AppendLine("| Scenario | Ryzen speedup | Ryzen alloc reduction | Apple M3 speedup | Apple M3 alloc reduction | RPi5 speedup | RPi5 alloc reduction |");
-        sb.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
-
-        foreach (var label in labels)
-        {
-            ryzenByLabel.TryGetValue(label, out var ryzenScenario);
-            var ryzenSpeedup = ryzenScenario is null ? "N/A" : Formatting.FormatSpeedup(ryzenScenario.Speedup);
-            var ryzenAlloc = ryzenScenario is null ? "N/A" : Formatting.FormatAllocReduction(ryzenScenario.AllocReductionPct);
-
-            ScenarioSummary? appleScenario = null;
-            appleByLabel?.TryGetValue(label, out appleScenario);
-            var appleSpeedup = appleScenario is null ? "N/A" : Formatting.FormatSpeedup(appleScenario.Speedup);
-            var appleAlloc = appleScenario is null ? "N/A" : Formatting.FormatAllocReduction(appleScenario.AllocReductionPct);
-
-            ScenarioSummary? rpiScenario = null;
-            rpiByLabel?.TryGetValue(label, out rpiScenario);
-            var rpiSpeedup = rpiScenario is null ? "N/A" : Formatting.FormatSpeedup(rpiScenario.Speedup);
-            var rpiAlloc = rpiScenario is null ? "N/A" : Formatting.FormatAllocReduction(rpiScenario.AllocReductionPct);
-
-            sb.AppendLine($"| {Formatting.EscapeTable(label)} | {ryzenSpeedup} | {ryzenAlloc} | {appleSpeedup} | {appleAlloc} | {rpiSpeedup} | {rpiAlloc} |");
-        }
     }
 }
 
@@ -476,43 +609,9 @@ static class Formatting
     public static string EscapeTable(string value)
         => value.Replace("|", "\\|", StringComparison.Ordinal);
 
-    public static string FormatTime(double nanoseconds)
-    {
-        if (nanoseconds < 1000.0)
-        {
-            return $"{nanoseconds.ToString("0.##", Invariant)} ns";
-        }
-
-        var microseconds = nanoseconds / 1000.0;
-        if (microseconds < 1000.0)
-        {
-            return $"{microseconds.ToString("0.##", Invariant)} us";
-        }
-
-        var milliseconds = microseconds / 1000.0;
-        return $"{milliseconds.ToString("0.##", Invariant)} ms";
-    }
-
-    public static string FormatSpeedup(double? speedup)
-    {
-        if (speedup is null || speedup.Value <= 0)
-        {
-            return "N/A";
-        }
-
-        return $"x{speedup.Value.ToString("0.00", Invariant)}";
-    }
-
-    public static string FormatAllocReduction(double? allocReductionPct)
-    {
-        if (allocReductionPct is null)
-        {
-            return "N/A";
-        }
-
-        var rounded = Math.Round(allocReductionPct.Value, digits: 0, MidpointRounding.AwayFromZero);
-        return $"{rounded.ToString("0", Invariant)}%";
-    }
+    // One unit for a whole column, so that its numbers compare at a glance.
+    public static string FormatNanoseconds(double nanoseconds)
+        => nanoseconds.ToString("0.##", Invariant);
 
     public static string FormatBytes(long bytes)
         => bytes.ToString(Invariant);

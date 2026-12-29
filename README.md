@@ -131,43 +131,153 @@ Each sample writes its output to the console so you can verify handler execution
 <!-- BENCHMARKS:BEGIN -->
 ## Benchmarks
 
-Primary baseline: Windows 11 Pro / Ryzen 9 7940HS.
+These are microbenchmarks. The handlers complete synchronously and do no work, so a number here is the cost of the dispatch around a handler, not the speed of an application. Liaison is built from the source of this repository as it was at the time of a run, not from a released package. What each scenario measures, which versions of the other libraries the harness pins and how to run it are in [benchmarks/README.md](benchmarks/README.md).
 
-Both mediators are resolved from a DI scope, with the same handler lifetime and a sequential publisher.
+All mediators are resolved from a DI scope, with the same handler lifetime and a sequential publisher. Run dates are in UTC.
 
-| Scenario | Runtime | MediatR Mean | Liaison Mean | Speedup | MediatR Alloc (B/op) | Liaison Alloc (B/op) | Alloc Reduction |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Send_DI/Send | net8.0 | 94.03 ns | 75.94 ns | x1.24 | 312 | 240 | 23% |
-| Send_DI_Pipeline/Send (BehaviorCount=2) | net8.0 | 155.6 ns | 133.1 ns | x1.17 | 560 | 368 | 34% |
-| Send_DI_Pipeline/Send (BehaviorCount=5) | net8.0 | 194.3 ns | 128.5 ns | x1.51 | 896 | 368 | 59% |
-| Send_DI_Pipeline/Send (BehaviorCount=10) | net8.0 | 330.2 ns | 146.1 ns | x2.26 | 1456 | 368 | 75% |
+- **Liaison**: the mediator that `AddMediator()` registers.
 
-## Cross-platform sanity check
+<details open>
+<summary><b>Ryzen 9 7940HS: Windows 11 Pro, x64, net8.0, run of 2026-01-24</b></summary>
 
-| Scenario | Ryzen speedup | Ryzen alloc reduction | Apple M3 speedup | Apple M3 alloc reduction | RPi5 speedup | RPi5 alloc reduction |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Send_DI/Send | x1.24 | 23% | x1.23 | 23% | x1.26 | 23% |
-| Send_DI_Pipeline/Send (BehaviorCount=2) | x1.17 | 34% | x1.29 | 34% | x1.31 | 34% |
-| Send_DI_Pipeline/Send (BehaviorCount=5) | x1.51 | 59% | x1.77 | 59% | x1.57 | 59% |
-| Send_DI_Pipeline/Send (BehaviorCount=10) | x2.26 | 75% | x2.22 | 75% | x1.95 | 75% |
+Calls through `IMediator`, mean time in nanoseconds:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_DI/Send | 75.94 | 94.03 |
+| Send_DI_Pipeline/Send (BehaviorCount=2) | 133.1 | 155.6 |
+| Send_DI_Pipeline/Send (BehaviorCount=5) | 128.5 | 194.3 |
+| Send_DI_Pipeline/Send (BehaviorCount=10) | 146.1 | 330.2 |
+
+Calls through `IMediator`, allocated bytes:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_DI/Send | 240 | 312 |
+| Send_DI_Pipeline/Send (BehaviorCount=2) | 368 | 560 |
+| Send_DI_Pipeline/Send (BehaviorCount=5) | 368 | 896 |
+| Send_DI_Pipeline/Send (BehaviorCount=10) | 368 | 1456 |
+
+</details>
+
+<details>
+<summary><b>Apple M3: macOS, arm64, net8.0, run of 2026-01-24</b></summary>
+
+Calls through `IMediator`, mean time in nanoseconds:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_DI/Send | 74.92 | 92.1 |
+| Send_DI_Pipeline/Send (BehaviorCount=2) | 118.6 | 153.2 |
+| Send_DI_Pipeline/Send (BehaviorCount=5) | 122.5 | 216.3 |
+| Send_DI_Pipeline/Send (BehaviorCount=10) | 136 | 301.3 |
+
+Calls through `IMediator`, allocated bytes:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_DI/Send | 240 | 312 |
+| Send_DI_Pipeline/Send (BehaviorCount=2) | 368 | 560 |
+| Send_DI_Pipeline/Send (BehaviorCount=5) | 368 | 896 |
+| Send_DI_Pipeline/Send (BehaviorCount=10) | 368 | 1456 |
+
+</details>
+
+<details>
+<summary><b>Raspberry Pi 5 (Cortex-A76 x4): Ubuntu 24.04.3 LTS, arm64, net8.0, run of 2026-01-24</b></summary>
+
+Calls through `IMediator`, mean time in nanoseconds:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_DI/Send | 345.8 | 435.8 |
+| Send_DI_Pipeline/Send (BehaviorCount=2) | 536.7 | 705.7 |
+| Send_DI_Pipeline/Send (BehaviorCount=5) | 567 | 887.9 |
+| Send_DI_Pipeline/Send (BehaviorCount=10) | 627.1 | 1222.5 |
+
+Calls through `IMediator`, allocated bytes:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_DI/Send | 240 | 312 |
+| Send_DI_Pipeline/Send (BehaviorCount=2) | 368 | 560 |
+| Send_DI_Pipeline/Send (BehaviorCount=5) | 368 | 896 |
+| Send_DI_Pipeline/Send (BehaviorCount=10) | 368 | 1456 |
+
+</details>
 
 ## Builder mode
 
 Not a like-for-like comparison. Liaison runs in builder mode, without a DI container. MediatR has no such mode, so it runs in its closest equivalent: the mediator and its handlers held as singletons in a container. Do not read these rows next to the DI rows above.
 
-| Scenario | Runtime | MediatR Mean | Liaison Mean | Speedup | MediatR Alloc (B/op) | Liaison Alloc (B/op) | Alloc Reduction |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Send_SingleHandler/Send | net8.0 | 86.16 ns | 67.52 ns | x1.28 | 312 | 272 | 13% |
-| Publish_MultiHandler/Publish (HandlerCount=2) | net8.0 | 93.98 ns | 34.08 ns | x2.76 | 392 | 32 | 92% |
-| Publish_MultiHandler/Publish (HandlerCount=5) | net8.0 | 152.5 ns | 42.36 ns | x3.60 | 776 | 32 | 96% |
-| Publish_MultiHandler/Publish (HandlerCount=10) | net8.0 | 230.63 ns | 61.34 ns | x3.76 | 1416 | 32 | 98% |
+<details open>
+<summary><b>Ryzen 9 7940HS: Windows 11 Pro, x64, net8.0, run of 2026-01-24</b></summary>
 
-| Scenario | Ryzen speedup | Ryzen alloc reduction | Apple M3 speedup | Apple M3 alloc reduction | RPi5 speedup | RPi5 alloc reduction |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Send_SingleHandler/Send | x1.28 | 13% | x1.35 | 13% | x1.41 | 13% |
-| Publish_MultiHandler/Publish (HandlerCount=2) | x2.76 | 92% | x3.29 | 92% | x3.79 | 92% |
-| Publish_MultiHandler/Publish (HandlerCount=5) | x3.60 | 96% | x4.39 | 96% | x5.17 | 96% |
-| Publish_MultiHandler/Publish (HandlerCount=10) | x3.76 | 98% | x4.99 | 98% | x5.37 | 98% |
+Calls through `IMediator`, mean time in nanoseconds:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_SingleHandler/Send | 67.52 | 86.16 |
+| Publish_MultiHandler/Publish (HandlerCount=2) | 34.08 | 93.98 |
+| Publish_MultiHandler/Publish (HandlerCount=5) | 42.36 | 152.5 |
+| Publish_MultiHandler/Publish (HandlerCount=10) | 61.34 | 230.63 |
+
+Calls through `IMediator`, allocated bytes:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_SingleHandler/Send | 272 | 312 |
+| Publish_MultiHandler/Publish (HandlerCount=2) | 32 | 392 |
+| Publish_MultiHandler/Publish (HandlerCount=5) | 32 | 776 |
+| Publish_MultiHandler/Publish (HandlerCount=10) | 32 | 1416 |
+
+</details>
+
+<details>
+<summary><b>Apple M3: macOS, arm64, net8.0, run of 2026-01-24</b></summary>
+
+Calls through `IMediator`, mean time in nanoseconds:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_SingleHandler/Send | 57.13 | 76.91 |
+| Publish_MultiHandler/Publish (HandlerCount=2) | 26.63 | 87.7 |
+| Publish_MultiHandler/Publish (HandlerCount=5) | 36.96 | 162.42 |
+| Publish_MultiHandler/Publish (HandlerCount=10) | 51.83 | 258.49 |
+
+Calls through `IMediator`, allocated bytes:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_SingleHandler/Send | 272 | 312 |
+| Publish_MultiHandler/Publish (HandlerCount=2) | 32 | 392 |
+| Publish_MultiHandler/Publish (HandlerCount=5) | 32 | 776 |
+| Publish_MultiHandler/Publish (HandlerCount=10) | 32 | 1416 |
+
+</details>
+
+<details>
+<summary><b>Raspberry Pi 5 (Cortex-A76 x4): Ubuntu 24.04.3 LTS, arm64, net8.0, run of 2026-01-24</b></summary>
+
+Calls through `IMediator`, mean time in nanoseconds:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_SingleHandler/Send | 286.6 | 402.9 |
+| Publish_MultiHandler/Publish (HandlerCount=2) | 105.4 | 399.3 |
+| Publish_MultiHandler/Publish (HandlerCount=5) | 137.5 | 711.1 |
+| Publish_MultiHandler/Publish (HandlerCount=10) | 218.4 | 1173.5 |
+
+Calls through `IMediator`, allocated bytes:
+
+| Scenario | Liaison | MediatR |
+| --- | ---: | ---: |
+| Send_SingleHandler/Send | 272 | 312 |
+| Publish_MultiHandler/Publish (HandlerCount=2) | 32 | 392 |
+| Publish_MultiHandler/Publish (HandlerCount=5) | 32 | 776 |
+| Publish_MultiHandler/Publish (HandlerCount=10) | 32 | 1416 |
+
+</details>
 <!-- BENCHMARKS:END -->
 
 ## License and ownership
